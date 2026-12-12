@@ -549,6 +549,17 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
   .login-box { padding:28px 20px; }
   .quick-links-grid { grid-template-columns:1fr; }
 }
+
+.lms-note{font-size:13px;color:var(--gray-500);line-height:1.55;margin:4px 0 14px;}
+.lms-grp{border:0.5px solid var(--card-border);border-radius:10px;padding:10px 14px;margin-bottom:10px;background:var(--card-bg);}
+.lms-grp-h{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;font-weight:600;color:var(--gray-900);}
+.lms-grp-h .n{font-variant-numeric:tabular-nums;}
+.lms-grp ul{margin:8px 0 2px;padding-left:18px;font-size:12.5px;color:var(--gray-700);line-height:1.6;}
+.lms-ok .lms-grp-h{color:var(--green);} .lms-warn .lms-grp-h{color:var(--yellow);} .lms-na .lms-grp-h{color:var(--gray-500);}
+.lms-bar{height:6px;border-radius:3px;background:rgba(0,140,255,0.15);margin:10px 0 6px;overflow:hidden;}
+.lms-bar>i{display:block;height:100%;background:var(--blue);width:0;transition:width .2s;}
+.lms-go{width:100%;padding:12px;border-radius:8px;border:none;background:linear-gradient(90deg,#0050d0,#0090e8,#00b4ff);color:#fff;font-size:14px;font-weight:600;cursor:pointer;}
+.lms-go:disabled{opacity:.5;cursor:not-allowed;}
 </style>
 </head>
 <body>
@@ -585,6 +596,19 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
     </div>
     <div class="ca-info" id="ca-info"></div>
     <div class="ca-actions" id="ca-actions"></div>
+  </div>
+</div>
+
+<div class="cal-modal-overlay" id="lms-modal" onclick="if(event.target===this)closeSendToLms()">
+  <div class="cal-modal ca-modal">
+    <div class="cal-modal-head">
+      <div class="ca-head-text">
+        <div class="ca-title" id="lms-title">Send to LMS</div>
+        <div class="ca-sub" id="lms-sub"></div>
+      </div>
+      <button class="cal-close" onclick="closeSendToLms()" aria-label="Close">✕</button>
+    </div>
+    <div id="lms-body"></div>
   </div>
 </div>
 
@@ -1143,7 +1167,7 @@ const CONTACTS = [
   { initials: "AJ", name: "Amber Johnson", role: "Finance Manager", email: "AmberJ@psipm.com", phone: "716-949-7759" }
 ];
 
-// Home tab quick links — the four destinations instructors reach for most.
+// Home tab quick links â the four destinations instructors reach for most.
 // URLs match the Instructor Center tiles so the same place is always the
 // same link and the same icon.
 const QUICK_LINKS = [
@@ -1165,7 +1189,7 @@ const CLASS_MANAGEMENT = [
   { icon: "🗂️", label: "Forms", url: "https://psiprojectmanagement.sharepoint.com/sites/PSIProjectManagement/Classroom%20Management/Forms/AllItems.aspx?id=%2Fsites%2FPSIProjectManagement%2FClassroom%20Management%2FBlank%20Forms&viewid=d07e9d72%2D6e98%2D46fa%2D8c0d%2D5d2cd2ab114c&newTargetListUrl=%2Fsites%2FPSIProjectManagement%2FClassroom%20Management&viewpath=%2Fsites%2FPSIProjectManagement%2FClassroom%20Management%2FForms%2FAllItems%2Easpx" },
   { icon: "📋", label: "End-of-Class Checklist", url: "end-of-class-checklist.html" },
   { icon: "🛠️", label: "Class Setup Guide", url: "class-setup-guide.html" },
-  { icon: "🎓", label: "PSI PM LMS", url: "https://psi-pm.github.io/LMS/?sso=1" },
+  { icon: "🎓", label: "PSI PM LMS", url: "https://psipm.talentlms.com/plus/dashboard" },
   { icon: "📘", label: "PMP LMS", url: "https://pmp-psipm.talentlms.com/plus/" },
   { icon: "📗", label: "CAPM LMS", url: "https://capm-psipm.talentlms.com/plus/login" },
   { icon: "✅", label: "Attendance Portal", url: "https://psi-pm.github.io/Attendance-Portal/" },
@@ -3633,10 +3657,178 @@ function openCourseActions(courseId, showActions){
     + `<button class="ca-btn" onclick="downloadEnrollment('${courseId}', this)">
          <span class="ca-ico">📊</span>
          <span class="ca-lbl">Enrollment<small>Download the class invoicing roster</small></span>
+       </button>`
+    + `<button class="ca-btn" onclick="openSendToLms('${courseId}')">
+         <span class="ca-ico">🎓</span>
+         <span class="ca-lbl">Send to LMS<small>Certificates for students who met the hours</small></span>
        </button>`;
 
   document.getElementById('course-modal').classList.add('open');
 }
+// ── SEND CLASS CERTIFICATES TO THE LMS ──────────────────────────────
+// For one class: work out who has met the hours rule, read each qualifying
+// student's certificate PDF from Training Records, and send it to the LMS
+// (Supabase function "ingest-record"), which files it under that student's
+// account by email. The student's Microsoft-free LMS login matches on email.
+const LMS_INGEST_URL = 'https://kxpjubgxqnsursqdpezc.supabase.co/functions/v1/ingest-record';
+// null min = whole course: present every class day, no half days, late or left-early.
+function lmsRuleFor(type){
+  const t = String(type || '').toLowerCase();
+  if (/study\s*group/.test(t)) return { label:'Study Group', whole:true };
+  if (/\bppm\b/.test(t))       return { label:'PPM', whole:true };
+  if (/cpmai/.test(t))          return { label:'PMI-CPMAI', min:21 };
+  if (/capm/.test(t))           return { label:'CAPM', min:23 };
+  if (/\bpmp\b/.test(t))       return { label:'PMP', min:35 };
+  if (/intro/.test(t))          return { label:'Introduction to Project Management', min:7 };
+  return null;
+}
+let _lms = { course:null, rule:null, rows:null, running:false };
+function closeSendToLms(){ document.getElementById('lms-modal').classList.remove('open'); }
+
+async function lmsAttendanceFor(course){
+  const id = String(course.fields.id || '');
+  const all = await graphGetAll(`/sites/${CONFIG.siteHostname},${CONFIG.siteId}/lists/${CONFIG.attendanceListId}/items?expand=fields`);
+  return all.filter(r => String(r.fields.CourseLookupId) === id);
+}
+// whole-course check for one student's attendance rows
+function lmsWholeCourse(recs){
+  if (!recs.length) return { ok:false, why:'no attendance recorded' };
+  let days = 0;
+  for (const r of recs){
+    const f = r.fields;
+    const st = cellText(f.Status) || 'Present';
+    const notes = String(f.Notes || '');
+    days++;
+    if (st !== 'Present') return { ok:false, why:'absent on a class day' };
+    if (/Half Day|Late|Left Early/.test(notes)) return { ok:false, why:'missed part of a class day' };
+  }
+  return { ok:true };
+}
+
+async function openSendToLms(courseId){
+  const course = state.courses.find(c => c.id === courseId);
+  if (!course){ showToast('Course not found — try refreshing.', 'error'); return; }
+  closeCourseActions();
+  const f = course.fields || {};
+  const code = String(f.Title || '').trim();
+  const type = fieldVal(f, 'CourseType') || '';
+  const rule = lmsRuleFor(type);
+  document.getElementById('lms-title').textContent = 'Send to LMS — ' + code;
+  document.getElementById('lms-sub').textContent = type || '';
+  const body = document.getElementById('lms-body');
+  document.getElementById('lms-modal').classList.add('open');
+  if (!rule){
+    body.innerHTML = `<div class="lms-note">This class type (${escHtml(type || 'not set')}) has no LMS certificate rule yet, so nothing can be sent. Rules exist for PMP (35 hours), CAPM (23), PMI-CPMAI (21), Introduction to Project Management (7), PPM and Study Group (whole course).</div>`;
+    return;
+  }
+  body.innerHTML = `<div class="lms-note">Checking who has met the requirement…</div>`;
+  try {
+    const map = await ensureStudentFieldMap();
+    const roster = studentsForCourse(course);
+    const certFiles = await listTrainingRecordFiles(code, 'Certificates');
+    const recs = rule.whole ? await lmsAttendanceFor(course) : [];
+    const rows = roster.map(s => {
+      const sf = s.fields || {};
+      const name = String(sf.Title || '').trim();
+      const email = String(map.email ? cellText(sf[map.email]) : '').trim().toLowerCase();
+      const hrsRaw = sf.TotalHours;
+      const hrs = (hrsRaw === '' || hrsRaw == null) ? null : Number(hrsRaw);
+      const row = { name, email, hours:isNaN(hrs) ? null : hrs, group:'send', detail:'', file:null };
+      if (isWithdrawnStudent(sf)){ row.group = 'withdrawn'; return row; }
+      if (rule.whole){
+        const mine = recs.filter(r => (String(r.fields.StudentLookupId || '') && String(r.fields.StudentLookupId) === String(sf.id)) || String(r.fields.Title || '') === name);
+        const w = lmsWholeCourse(mine);
+        if (!w.ok){ row.group = 'under'; row.detail = w.why; return row; }
+      } else {
+        if (row.hours == null || row.hours < rule.min){ row.group = 'under'; row.detail = (row.hours == null ? 'no hours recorded' : `${row.hours} of ${rule.min} hours`); return row; }
+      }
+      row.file = findDoc(certFiles, docSafeName(name), '_certificate.pdf');
+      if (!row.file){ row.group = 'nofile'; row.detail = 'certificate file not found in Training Records'; return row; }
+      if (!/\S+@\S+\.\S+/.test(email)){ row.group = 'noemail'; row.detail = 'no email on the Students list'; return row; }
+      return row;
+    }).sort((a,b) => a.name.localeCompare(b.name));
+    _lms = { course, rule, rows, running:false, code, type };
+    renderSendToLms();
+  } catch(e){
+    body.innerHTML = `<div class="lms-note" style="color:var(--red)">Couldn't check this class: ${escHtml(e.message || String(e))}</div>`;
+  }
+}
+
+function lmsGroupHtml(cls, title, rows, showDetail){
+  if (!rows.length) return '';
+  return `<div class="lms-grp ${cls}"><div class="lms-grp-h"><span>${escHtml(title)}</span><span class="n">${rows.length}</span></div>`
+    + (showDetail ? `<ul>${rows.map(r => `<li>${escHtml(r.name)}${r.detail ? ' — ' + escHtml(r.detail) : ''}</li>`).join('')}</ul>` : '') + `</div>`;
+}
+function renderSendToLms(result){
+  const { rule, rows } = _lms;
+  const g = k => rows.filter(r => r.group === k);
+  const ruleTxt = rule.whole ? 'Rule: whole course attended (every class day, no partial days).' : `Rule: ${rule.min} contact hours or more.`;
+  let html = `<div class="lms-note">${escHtml(ruleTxt)} Certificates go to each student's LMS account by email. Transcripts stay in Training Records.</div>`;
+  if (!result){
+    html += lmsGroupHtml('lms-ok', 'Ready to send', g('send'), false)
+      + lmsGroupHtml('lms-warn', 'Under the requirement — not sent', g('under'), true)
+      + lmsGroupHtml('lms-warn', 'Certificate file missing — not sent', g('nofile'), true)
+      + lmsGroupHtml('lms-warn', 'No email on the Students list — not sent', g('noemail'), true)
+      + lmsGroupHtml('lms-na', 'Withdrawn — certificate not expected', g('withdrawn'), false);
+    const n = g('send').length;
+    html += `<button class="lms-go" id="lms-go" onclick="runSendToLms()" ${n ? '' : 'disabled'}>${n ? `Send ${n} certificate${n === 1 ? '' : 's'} to the LMS` : 'Nothing to send yet'}</button>`;
+  } else {
+    html += `<div class="lms-bar"><i style="width:${result.pct}%"></i></div><div class="lms-note">${escHtml(result.msg)}</div>`;
+    if (result.done){
+      html += lmsGroupHtml('lms-ok', 'Sent', result.sent, false)
+        + lmsGroupHtml('lms-warn', 'No LMS account with that email', result.noacct, true)
+        + lmsGroupHtml('lms-warn', 'Could not send', result.failed, true)
+        + lmsGroupHtml('lms-warn', 'Under the requirement — not sent', g('under'), true)
+        + lmsGroupHtml('lms-warn', 'Certificate file missing — not sent', g('nofile'), true)
+        + lmsGroupHtml('lms-na', 'Withdrawn — certificate not expected', g('withdrawn'), false)
+        + `<div class="lms-note">Sending again later is safe: it replaces the same certificate and picks up students who have since qualified.</div>`;
+    }
+  }
+  document.getElementById('lms-body').innerHTML = html;
+}
+
+async function lmsDownloadPdf(code, fileName){
+  const token = await getToken();
+  const path = [code, 'Certificates', fileName].map(encodeURIComponent).join('/');
+  const res = await fetch(`https://graph.microsoft.com/v1.0/sites/${CONFIG.siteHostname},${CONFIG.siteId}/lists/${CONFIG.trainingRecordsListId}/drive/root:/${path}:/content`, { headers:{ Authorization:`Bearer ${token}` } });
+  if (!res.ok) throw new Error('read failed (' + res.status + ')');
+  const buf = new Uint8Array(await res.arrayBuffer());
+  let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+async function runSendToLms(){
+  if (_lms.running) return;
+  _lms.running = true;
+  const { course, rule, rows, code, type } = _lms;
+  const todo = rows.filter(r => r.group === 'send');
+  const sent = [], noacct = [], failed = [];
+  const endRaw = course.fields.EndDate ? String(course.fields.EndDate).slice(0, 10) : '';
+  const issued = /^\d{4}-\d{2}-\d{2}$/.test(endRaw) ? endRaw : new Date().toISOString().slice(0, 10);
+  const title = `${rule.label} · Certificate of completion`;
+  for (let i = 0; i < todo.length; i++){
+    const r = todo[i];
+    renderSendToLms({ pct:Math.round(i / todo.length * 100), msg:`Sending ${i + 1} of ${todo.length}: ${r.name}`, done:false });
+    try {
+      const pdf = await lmsDownloadPdf(code, r.file);
+      const token = await getToken();
+      const res = await fetch(LMS_INGEST_URL, {
+        method:'POST',
+        headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + token },
+        body: JSON.stringify({ class_code:code, course_type:type, title, hours: rule.min ? rule.min : r.hours, issued_on:issued, email:r.email, filename:r.file, pdf_base64:pdf }),
+      });
+      if (res.ok) sent.push(r);
+      else {
+        let j = {}; try { j = await res.json(); } catch(e){}
+        if (res.status === 404 && j.error === 'no_account'){ r.detail = r.email; noacct.push(r); }
+        else { r.detail = j.message || ('error ' + res.status); failed.push(r); if (res.status === 401 || res.status === 403) break; }
+      }
+    } catch(e){ r.detail = e.message || 'failed'; failed.push(r); }
+  }
+  _lms.running = false;
+  renderSendToLms({ pct:100, done:true, sent, noacct, failed,
+    msg:`${sent.length} sent${noacct.length ? `, ${noacct.length} without an LMS account` : ''}${failed.length ? `, ${failed.length} failed` : ''}.` });
+}
+
 function closeCourseActions(){ document.getElementById('course-modal').classList.remove('open'); }
 
 function openCourseCalendar(){
