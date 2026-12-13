@@ -3006,6 +3006,12 @@ async function submitRoster(){
 // Deliberately AFTER the Drop Zone upload succeeds: enrollment completes in
 // Power Automate, and creating LMS accounts for a roster that was never
 // submitted would leave the two systems disagreeing.
+// Supabase routes an Edge Function request by the apikey header. Our
+// Authorization carries a MICROSOFT Graph token, which that gateway cannot
+// read, so without apikey the request never reaches the function and comes
+// back 404. Every LMS page sends this same header. It is the LMS's public
+// publishable key — public by design, and both functions do their own auth.
+const LMS_ANON_KEY = 'sb_publishable_feQrzacLNrm4Wo4qA656qA_8v8MLD5D';
 const LMS_CREATE_URL = 'https://kxpjubgxqnsursqdpezc.supabase.co/functions/v1/create-student';
 
 // Course Type on the Courses list → LMS program (a slug in the LMS "branches"
@@ -3088,7 +3094,7 @@ async function lmsPost(body){
   const token = await getToken();
   const res = await fetch(LMS_CREATE_URL, {
     method:'POST',
-    headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + token },
+    headers:{ 'Content-Type':'application/json', apikey: LMS_ANON_KEY, Authorization:'Bearer ' + token },
     body: JSON.stringify(body),
   });
   const text = await res.text();
@@ -4136,7 +4142,7 @@ async function runSendToLms(){
       const token = await getToken();
       const res = await fetch(LMS_INGEST_URL, {
         method:'POST',
-        headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + token },
+        headers:{ 'Content-Type':'application/json', apikey: LMS_ANON_KEY, Authorization:'Bearer ' + token },
         body: JSON.stringify({ class_code:code, course_type:type, title, hours: rule.min ? rule.min : r.hours, issued_on:issued, email:r.email, filename:r.file, pdf_base64:pdf }),
       });
       if (res.ok) sent.push(r);
