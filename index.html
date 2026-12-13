@@ -359,6 +359,20 @@ button { cursor:pointer; font-family:inherit; }
 .invc-btn:hover { opacity:0.9; }
 .invc-btn:disabled { opacity:0.5; cursor:not-allowed; }
 
+/* ── LMS ACCOUNTS FROM A ROSTER ── */
+#lms-roster { margin-top:16px; }
+.lmsr-head { border-top:0.5px solid rgba(0,140,255,0.15); padding-top:14px; font-size:13px; font-weight:600; color:var(--gray-900); }
+.lmsr-sub { font-size:12px; color:var(--gray-500); margin-top:3px; }
+.lmsr-ctl { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px 14px; margin:12px 0 14px; }
+.lmsr-grp { margin-top:12px; }
+.lmsr-grp-h { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; color:var(--gray-900); }
+.lmsr-grp-h .n { margin-left:auto; font-size:12px; font-weight:400; color:var(--gray-500); }
+.lmsr-names { font-size:12px; color:var(--gray-500); line-height:1.6; margin-top:5px; }
+.lmsr-ok .lmsr-grp-h { color:var(--green); }
+.lmsr-warn .lmsr-grp-h { color:var(--yellow); }
+.lmsr-actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:16px; }
+@media (max-width:640px){ .lmsr-ctl { grid-template-columns:1fr; } }
+
 /* ── SC WORKS PMI TRACKING ── */
 .pmi-filters { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
 .pmi-group-label { font-size:11px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:var(--gray-500); margin:16px 0 8px; }
@@ -902,6 +916,7 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
             <button class="btn-submit-form" id="roster-submit-btn" onclick="submitRoster()">Upload to Roster Drop Zone</button>
             <span class="upload-status" id="roster-status"></span>
           </div>
+          <div id="lms-roster"></div>
         </div>
 
         <div class="card">
@@ -2941,6 +2956,9 @@ function clearRosterFile(){
   document.getElementById('roster-actions').style.display = 'none';
   document.getElementById('roster-file-input').value = '';
   document.getElementById('roster-status').textContent = '';
+  const lmsBox = document.getElementById('lms-roster');
+  if (lmsBox) lmsBox.innerHTML = '';
+  _lmsR = { rows:[], busy:false, done:null };
   const btn = document.getElementById('roster-submit-btn');
   btn.textContent = 'Upload to Roster Drop Zone';
   btn.disabled = false;
@@ -2969,12 +2987,280 @@ async function submitRoster(){
     statusEl.textContent = 'Uploaded — Power Automate will process this shortly.';
     btn.textContent = 'Uploaded ✓';
     showToast('Roster uploaded to Drop Zone ✓', 'success');
+    // The students are enrolled; now offer them LMS accounts from the same file.
+    showLoading(false);
+    lmsBuildPreview();
   } catch(e){
     showToast('Upload failed: ' + e.message, 'error');
     btn.disabled = false;
     btn.textContent = 'Upload to Roster Drop Zone';
   }
   showLoading(false);
+}
+
+// ── LMS ACCOUNTS FROM AN ENROLLED ROSTER ──────────────────────────
+// After a roster is uploaded to the Drop Zone, the same file is read here and
+// each student is given an LMS account. The preview runs first, so nobody is
+// created and no invitation is emailed until the list has been looked at.
+//
+// Deliberately AFTER the Drop Zone upload succeeds: enrollment completes in
+// Power Automate, and creating LMS accounts for a roster that was never
+// submitted would leave the two systems disagreeing.
+const LMS_CREATE_URL = 'https://kxpjubgxqnsursqdpezc.supabase.co/functions/v1/create-student';
+
+// Course Type on the Courses list → LMS program (a slug in the LMS "branches"
+// table). PMP, CAPM and Intro to PM are the three taught programs. PPM, Study
+// Group and CPMAI have no program of their own: they go to PDU, which gives
+// the student the PDU catalogue and the certificates section. Individual PDU
+// courses stay locked until bought or unlocked by staff, so this grants access
+// and not paid coursework.
+// Same matching order as lmsRuleFor() so the two can never disagree.
+function lmsBranchFor(type){
+  const t = String(type || '').toLowerCase();
+  if (/study\s*group/.test(t)) return 'pdu';
+  if (/\bppm\b/.test(t) || /practical/.test(t)) return 'pdu';
+  if (/cpmai/.test(t))         return 'pdu';
+  if (/capm/.test(t))          return 'capm';
+  if (/\bpmp\b/.test(t))       return 'pmp';
+  if (/\bipm\b/.test(t) || /intro/.test(t)) return 'intro';
+  return null;
+}
+const LMS_BRANCH_LABEL = { pmp:'PMP', capm:'CAPM', intro:'Intro to PM', pdu:'PDU Courses' };
+
+// A roster cell → 'YYYY-MM-DD'. Handles a real date, an Excel serial and the
+// usual typed forms; anything else comes back empty rather than wrong.
+function lmsToISO(v){
+  if (v == null || v === '') return '';
+  if (v instanceof Date && !isNaN(v.getTime()))
+    return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,'0')}-${String(v.getDate()).padStart(2,'0')}`;
+  if (typeof v === 'number' && isFinite(v)){
+    const d = new Date(Math.round((v - 25569) * 86400000));
+    return isNaN(d.getTime()) ? '' : d.toISOString().slice(0,10);
+  }
+  const s = String(v).trim();
+  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return iso[0];
+  const us = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+  if (us){
+    let y = +us[3]; if (y < 100) y += 2000;
+    return `${y}-${String(+us[1]).padStart(2,'0')}-${String(+us[2]).padStart(2,'0')}`;
+  }
+  return '';
+}
+
+// Read the roster that was just uploaded. Headers are matched loosely, so a
+// file that isn't the Hub's own template still works.
+async function lmsParseRoster(file){
+  const wb = XLSX.read(await file.arrayBuffer(), { type:'array', cellDates:true });
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  if (!ws) return [];
+  const grid = XLSX.utils.sheet_to_json(ws, { header:1, blankrows:false, raw:true });
+  if (!grid.length) return [];
+  const norm = s => String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]/g,'');
+  const head = (grid[0] || []).map(norm);
+  const find = c => { for (const x of c){ const i = head.indexOf(x); if (i >= 0) return i; } return -1; };
+  const iF = find(['firstname','first','givenname']);
+  const iL = find(['lastname','last','surname','familyname']);
+  const iE = find(['email','emailaddress','studentemail']);
+  const iC = find(['coursename','coursenumber','course','classnumber','class']);
+  const iT = find(['coursetype','type','program']);
+  const iS = find(['startdate','start','classstart','classstartdate','coursestartdate']);
+  const cell = (r,i) => (i < 0 ? '' : String(r[i] == null ? '' : r[i]).trim());
+  const out = [];
+  for (let n = 1; n < grid.length; n++){
+    const r = grid[n] || [];
+    const first = cell(r,iF), last = cell(r,iL);
+    const email = cell(r,iE).toLowerCase();
+    if (!first && !last && !email) continue;
+    out.push({
+      first, last,
+      name: [first,last].filter(Boolean).join(' ') || email || '(no name)',
+      email,
+      course: cell(r,iC),
+      type:   cell(r,iT),
+      starts: iS < 0 ? '' : lmsToISO(r[iS]),
+    });
+  }
+  return out;
+}
+
+async function lmsPost(body){
+  const token = await getToken();
+  const res = await fetch(LMS_CREATE_URL, {
+    method:'POST',
+    headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + token },
+    body: JSON.stringify(body),
+  });
+  const text = await res.text();
+  let j = null; try { j = text ? JSON.parse(text) : null; } catch(e){}
+  if (!res.ok) throw new Error((j && (j.message || j.error)) || ('The LMS replied ' + res.status + '.'));
+  return j || {};
+}
+
+let _lmsR = { rows:[], busy:false, done:null };
+
+async function lmsBuildPreview(){
+  const box = document.getElementById('lms-roster');
+  if (!box || !rosterFile) return;
+  box.innerHTML = `<div class="lmsr-head">LMS accounts</div><div class="lms-note">Reading the roster and checking the LMS…</div>`;
+  try {
+    const rows = await lmsParseRoster(rosterFile);
+    if (!rows.length){
+      box.innerHTML = `<div class="lmsr-head">LMS accounts</div><div class="lms-note">No student rows were found in this file, so no LMS accounts can be created from it. Add them with “Add one student”, or use the roster template.</div>`;
+      return;
+    }
+    const emails = [...new Set(rows.map(r => r.email).filter(e => /\S+@\S+\.\S+/.test(e)))].slice(0, 500);
+    const accounts = emails.length ? ((await lmsPost({ check: emails })).accounts || []) : [];
+    const byEmail = new Map(accounts.map(a => [String(a.email || '').toLowerCase(), a]));
+    rows.forEach(r => { r.acct = byEmail.get(r.email) || null; });
+    _lmsR = { rows, busy:false, done:null };
+    renderLmsRoster();
+  } catch(e){
+    box.innerHTML = `<div class="lmsr-head">LMS accounts</div><div class="lms-note" style="color:var(--yellow)">Couldn’t check the LMS: ${escHtml(e.message || String(e))}<br>The roster is still uploaded — the students will be added to SharePoint either way.</div>`;
+  }
+}
+
+// Defaults only fill the gaps: a value on the student's own row always wins.
+function lmsDefaults(){
+  const rows = _lmsR.rows || [];
+  const el = id => document.getElementById(id);
+  const prog = el('lmsr-prog') ? el('lmsr-prog').value
+             : (rows.map(r => lmsBranchFor(r.type)).find(Boolean) || '');
+  const date = el('lmsr-date') ? el('lmsr-date').value
+             : (rows.map(r => r.starts).find(Boolean) || '');
+  return { prog, date };
+}
+
+function lmsClassify(){
+  const { prog, date } = lmsDefaults();
+  (_lmsR.rows || []).forEach(r => {
+    // A BLANK course type falls back to the program chosen above. A course
+    // type that is present but unrecognised must NOT: silently inheriting the
+    // default would enrol someone in a program they are not taking.
+    r.branch = lmsBranchFor(r.type) || (String(r.type || '').trim() ? null : (prog || null));
+    r.startsOn = r.starts || date || '';
+    if (!/\S+@\S+\.\S+/.test(r.email)){ r.group = 'blocked'; r.why = 'no email on the roster'; return; }
+    if (!r.branch){ r.group = 'blocked'; r.why = 'no LMS program for “' + (r.type || 'blank course type') + '”'; return; }
+    const a = r.acct;
+    if (!a || !a.exists){ r.group = 'new'; r.why = ''; return; }
+    if (a.role && a.role !== 'student'){ r.group = 'blocked'; r.why = 'that email is an instructor or administrator account'; return; }
+    if (a.status && a.status !== 'active'){ r.group = 'blocked'; r.why = 'their account is deactivated — reactivate it in the LMS first'; return; }
+    if ((a.programs || []).includes(r.branch)){ r.group = 'have'; r.why = 'already has ' + (LMS_BRANCH_LABEL[r.branch] || r.branch); return; }
+    r.group = 'add'; r.why = 'has ' + ((a.programs || []).map(s => LMS_BRANCH_LABEL[s] || s).join(', ') || 'an account') + ' — ' + (LMS_BRANCH_LABEL[r.branch] || r.branch) + ' will be added';
+  });
+}
+
+function renderLmsRoster(){
+  const box = document.getElementById('lms-roster');
+  if (!box) return;
+  lmsClassify();
+  const rows = _lmsR.rows || [];
+  const g = k => rows.filter(r => r.group === k);
+  const nw = g('new'), add = g('add'), have = g('have'), blocked = g('blocked');
+  const { prog, date } = lmsDefaults();
+
+  const grp = (cls, icon, title, list, detail) => !list.length ? '' :
+    `<div class="lmsr-grp ${cls}"><div class="lmsr-grp-h"><span>${icon}</span>${escHtml(title)}<span class="n">${list.length}</span></div>
+     <div class="lmsr-names">${list.map(r => escHtml(r.name) + (detail && r.why ? ' — ' + escHtml(r.why) : '')).join(detail ? '<br>' : ', ')}</div></div>`;
+
+  const opts = ['pmp','capm','intro','pdu']
+    .map(s => `<option value="${s}"${s === prog ? ' selected' : ''}>${LMS_BRANCH_LABEL[s]}</option>`).join('');
+
+  const todo = nw.length + add.length;
+  const label = !todo ? 'Nothing to create'
+    : 'Create ' + nw.length + ' account' + (nw.length === 1 ? '' : 's')
+      + (add.length ? ' and add ' + add.length + ' program' + (add.length === 1 ? '' : 's') : '');
+
+  box.innerHTML = `
+    <div class="lmsr-head">LMS accounts</div>
+    <div class="lmsr-sub">${escHtml(rosterFile ? rosterFile.name : '')} — ${rows.length} student${rows.length === 1 ? '' : 's'} on the roster</div>
+    <div class="lmsr-ctl">
+      <div class="stu-field"><label for="lmsr-prog">LMS program</label><select id="lmsr-prog" onchange="renderLmsRoster()">${opts}</select></div>
+      <div class="stu-field"><label for="lmsr-date">Class start date</label><input type="date" id="lmsr-date" value="${escHtml(date)}" onchange="renderLmsRoster()"></div>
+      <div class="stu-field full" style="margin-top:-4px;"><span style="font-size:11.5px;color:var(--gray-500);line-height:1.5;">Used only where the roster doesn’t say. Courses open on the start date and the year of access runs from it.</span></div>
+    </div>
+    ${grp('lmsr-ok','✓','New accounts', nw, false)}
+    ${grp('','•','Already have an account', add.concat(have), true)}
+    ${grp('lmsr-warn','!','Can’t be created', blocked, true)}
+    <div class="lmsr-actions">
+      <button class="btn-submit-form" id="lmsr-go" onclick="runLmsCreate()"${todo ? '' : ' disabled'}>${escHtml(label)}</button>
+      <span class="upload-status" id="lmsr-status">${todo ? 'Each new student is emailed a “create your password” link.' : ''}</span>
+    </div>`;
+}
+
+async function runLmsCreate(){
+  if (_lmsR.busy) return;
+  lmsClassify();
+  const todo = (_lmsR.rows || []).filter(r => r.group === 'new' || r.group === 'add');
+  if (!todo.length) return;
+  const btn = document.getElementById('lmsr-go'), st = document.getElementById('lmsr-status');
+  _lmsR.busy = true;
+  if (btn){ btn.disabled = true; btn.textContent = 'Creating…'; }
+  showLoading(true);
+  const created = [], updated = [], failed = [];
+  try {
+    // 25 at a time: create-student caps at 50 when emailing, and the email
+    // service allows about two a second.
+    for (let i = 0; i < todo.length; i += 25){
+      const chunk = todo.slice(i, i + 25);
+      if (st) st.textContent = `Creating ${i + 1}–${Math.min(i + 25, todo.length)} of ${todo.length}…`;
+      const r = await lmsPost({
+        invite: true,
+        existing: 'add_program',
+        students: chunk.map(s => ({
+          email: s.email, first_name: s.first, last_name: s.last,
+          class_number: s.course || undefined,
+          starts_on: s.startsOn || undefined,
+          branches: [s.branch],
+        })),
+      });
+      created.push(...(r.created || []));
+      updated.push(...(r.updated || []));
+      failed.push(...(r.failed || []));
+    }
+    const bits = [];
+    if (created.length) bits.push(created.length + ' account' + (created.length === 1 ? '' : 's') + ' created');
+    if (updated.length) bits.push(updated.length + ' program' + (updated.length === 1 ? '' : 's') + ' added');
+    if (failed.length)  bits.push(failed.length + ' failed');
+    showToast(bits.join(', ') + '.', failed.length ? 'error' : 'success');
+    const box = document.getElementById('lms-roster');
+    if (box) box.innerHTML = `
+      <div class="lmsr-head">LMS accounts</div>
+      <div class="lmsr-sub">${escHtml(bits.join(' · '))}</div>
+      ${failed.length ? `<div class="lmsr-grp lmsr-warn"><div class="lmsr-grp-h"><span>!</span>Not created<span class="n">${failed.length}</span></div>
+        <div class="lmsr-names">${failed.map(f => escHtml((f.email || '?') + ' — ' + (f.message || f.error || 'failed'))).join('<br>')}</div></div>` : ''}
+      <div class="lms-note" style="margin-top:10px;">Students who were created have been emailed a “create your password” link.</div>`;
+  } catch(e){
+    showToast('Creating LMS accounts failed: ' + (e.message || e), 'error');
+    if (btn){ btn.disabled = false; btn.textContent = 'Try again'; }
+    if (st) st.textContent = '';
+  }
+  _lmsR.busy = false;
+  showLoading(false);
+}
+
+// One student added through the single-add form. No preview: it is one person
+// whose details were just typed in. Never throws — the SharePoint drop has
+// already succeeded by this point and must not be reported as failed.
+async function lmsCreateOne(o){
+  const branch = lmsBranchFor(o.type);
+  if (!/\S+@\S+\.\S+/.test(o.email || '')) return { skipped:'no email' };
+  if (!branch) return { skipped:'no LMS program for “' + (o.type || 'blank course type') + '”' };
+  try {
+    const r = await lmsPost({
+      invite: true,
+      existing: 'add_program',
+      students: [{
+        email: o.email, first_name: o.first, last_name: o.last,
+        class_number: o.course || undefined,
+        starts_on: lmsToISO(o.starts) || undefined,
+        branches: [branch],
+      }],
+    });
+    if ((r.failed || []).length) return { error: r.failed[0].message || r.failed[0].error };
+    if ((r.updated || []).length) return { added: LMS_BRANCH_LABEL[branch] || branch };
+    return { created: true };
+  } catch(e){ return { error: e.message || String(e) }; }
 }
 
 // ── ROSTER TEMPLATE DOWNLOAD ───────────────────────────────────────
@@ -3104,6 +3390,19 @@ async function submitSingleStudent(){
     if (!res.ok) throw new Error(await res.text());
 
     showToast(`${firstName} ${lastName} added to ${courseTitle} ✓`, 'success');
+
+    // Enrolled — now give them their LMS account. This never throws: the
+    // Drop Zone upload above has already succeeded and must not be reported
+    // as a failure if the LMS call has a problem.
+    const lmsRes = await lmsCreateOne({
+      first: firstName, last: lastName, email: email,
+      course: courseTitle, type: courseType, starts: startDate,
+    });
+    if (lmsRes.created)      showToast(`LMS account created — ${firstName} has been emailed a sign-in link.`, 'success');
+    else if (lmsRes.added)   showToast(`${lmsRes.added} added to ${firstName}'s existing LMS account.`, 'success');
+    else if (lmsRes.skipped) showToast(`No LMS account created: ${lmsRes.skipped}.`);
+    else if (lmsRes.error)   showToast(`Enrolled, but the LMS account failed: ${lmsRes.error}`, 'error');
+
     firstEl.value = '';
     lastEl.value = '';
     emailEl.value = '';
@@ -3675,11 +3974,16 @@ const LMS_INGEST_URL = 'https://kxpjubgxqnsursqdpezc.supabase.co/functions/v1/in
 function lmsRuleFor(type){
   const t = String(type || '').toLowerCase();
   if (/study\s*group/.test(t)) return { label:'Study Group', whole:true };
-  if (/\bppm\b/.test(t))       return { label:'PPM', whole:true };
+  if (/\bppm\b/.test(t) || /practical/.test(t)) return { label:'PPM', whole:true };
   if (/cpmai/.test(t))          return { label:'PMI-CPMAI', min:21 };
   if (/capm/.test(t))           return { label:'CAPM', min:23 };
   if (/\bpmp\b/.test(t))       return { label:'PMP', min:35 };
-  if (/intro/.test(t))          return { label:'Introduction to Project Management', min:7 };
+  // 'IPM' is the Course Type on the Courses list for Introduction to Project
+  // Management — one 8-hour day less an hour for lunch = 7 contact hours. It
+  // contains no 'intro' substring, so it needs a test of its own or the class
+  // falls through to "no rule" and nothing can ever be sent.
+  if (/\bipm\b/.test(t) || /intro/.test(t))
+                               return { label:'Introduction to Project Management', min:7 };
   return null;
 }
 let _lms = { course:null, rule:null, rows:null, running:false };
@@ -3690,18 +3994,36 @@ async function lmsAttendanceFor(course){
   const all = await graphGetAll(`/sites/${CONFIG.siteHostname},${CONFIG.siteId}/lists/${CONFIG.attendanceListId}/items?expand=fields`);
   return all.filter(r => String(r.fields.CourseLookupId) === id);
 }
-// whole-course check for one student's attendance rows
-function lmsWholeCourse(recs){
+// How many distinct days this class actually recorded attendance for.
+function lmsClassDays(recs){
+  const s = new Set();
+  recs.forEach(r => {
+    const d = String((r.fields && r.fields.ClassDate) || '').slice(0, 10);
+    if (d) s.add(d);
+  });
+  return s.size;
+}
+// Whole-course check for one student's attendance rows.
+//
+// classDays is load-bearing. Counting only the rows a student happens to have
+// would pass someone added mid-course with three clean Presents out of ten
+// class days — they'd be issued a certificate for a course they half attended.
+// The Attendance Portal writes a row per student per saved day, so a short
+// count means missing days, not a clean record.
+function lmsWholeCourse(recs, classDays){
   if (!recs.length) return { ok:false, why:'no attendance recorded' };
-  let days = 0;
+  const seen = new Set();
   for (const r of recs){
     const f = r.fields;
     const st = cellText(f.Status) || 'Present';
     const notes = String(f.Notes || '');
-    days++;
     if (st !== 'Present') return { ok:false, why:'absent on a class day' };
     if (/Half Day|Late|Left Early/.test(notes)) return { ok:false, why:'missed part of a class day' };
+    const d = String(f.ClassDate || '').slice(0, 10);
+    if (d) seen.add(d);
   }
+  if (classDays && seen.size < classDays)
+    return { ok:false, why:`present for ${seen.size} of ${classDays} class days` };
   return { ok:true };
 }
 
@@ -3718,7 +4040,7 @@ async function openSendToLms(courseId){
   const body = document.getElementById('lms-body');
   document.getElementById('lms-modal').classList.add('open');
   if (!rule){
-    body.innerHTML = `<div class="lms-note">This class type (${escHtml(type || 'not set')}) has no LMS certificate rule yet, so nothing can be sent. Rules exist for PMP (35 hours), CAPM (23), PMI-CPMAI (21), Introduction to Project Management (7), PPM and Study Group (whole course).</div>`;
+    body.innerHTML = `<div class="lms-note">This class type (${escHtml(type || 'not set')}) has no LMS certificate rule yet, so nothing can be sent. Rules exist for PMP (35 hours), CAPM (23), PMI-CPMAI (21), IPM / Introduction to Project Management (7), PPM and Study Group (whole course).</div>`;
     return;
   }
   body.innerHTML = `<div class="lms-note">Checking who has met the requirement…</div>`;
@@ -3727,6 +4049,7 @@ async function openSendToLms(courseId){
     const roster = studentsForCourse(course);
     const certFiles = await listTrainingRecordFiles(code, 'Certificates');
     const recs = rule.whole ? await lmsAttendanceFor(course) : [];
+    const classDays = rule.whole ? lmsClassDays(recs) : 0;
     const rows = roster.map(s => {
       const sf = s.fields || {};
       const name = String(sf.Title || '').trim();
@@ -3737,7 +4060,7 @@ async function openSendToLms(courseId){
       if (isWithdrawnStudent(sf)){ row.group = 'withdrawn'; return row; }
       if (rule.whole){
         const mine = recs.filter(r => (String(r.fields.StudentLookupId || '') && String(r.fields.StudentLookupId) === String(sf.id)) || String(r.fields.Title || '') === name);
-        const w = lmsWholeCourse(mine);
+        const w = lmsWholeCourse(mine, classDays);
         if (!w.ok){ row.group = 'under'; row.detail = w.why; return row; }
       } else {
         if (row.hours == null || row.hours < rule.min){ row.group = 'under'; row.detail = (row.hours == null ? 'no hours recorded' : `${row.hours} of ${rule.min} hours`); return row; }
