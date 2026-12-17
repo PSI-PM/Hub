@@ -3015,23 +3015,23 @@ const LMS_ANON_KEY = 'sb_publishable_feQrzacLNrm4Wo4qA656qA_8v8MLD5D';
 const LMS_CREATE_URL = 'https://kxpjubgxqnsursqdpezc.supabase.co/functions/v1/create-student';
 
 // Course Type on the Courses list → LMS program (a slug in the LMS "branches"
-// table). PMP, CAPM and Intro to PM are the three taught programs. PPM, Study
-// Group and CPMAI have no program of their own: they go to PDU, which gives
-// the student the PDU catalogue and the certificates section. Individual PDU
-// courses stay locked until bought or unlocked by staff, so this grants access
-// and not paid coursework.
+// table). PMP, CAPM, PMI-CPMAI and Intro to PM are taught programs with a
+// branch of their own. PPM and Study Group have none: they go to PDU, which
+// gives the student the PDU catalogue and the certificates section. Individual
+// PDU courses stay locked until bought or unlocked by staff, so that grants
+// access and not paid coursework.
 // Same matching order as lmsRuleFor() so the two can never disagree.
 function lmsBranchFor(type){
   const t = String(type || '').toLowerCase();
   if (/study\s*group/.test(t)) return 'pdu';
   if (/\bppm\b/.test(t) || /practical/.test(t)) return 'pdu';
-  if (/cpmai/.test(t))         return 'pdu';
+  if (/cpmai/.test(t))         return 'cpmai';
   if (/capm/.test(t))          return 'capm';
   if (/\bpmp\b/.test(t))       return 'pmp';
   if (/\bipm\b/.test(t) || /intro/.test(t)) return 'intro';
   return null;
 }
-const LMS_BRANCH_LABEL = { pmp:'PMP', capm:'CAPM', intro:'Intro to PM', pdu:'PDU Courses' };
+const LMS_BRANCH_LABEL = { pmp:'PMP', capm:'CAPM', cpmai:'PMI-CPMAI', intro:'Intro to PM', pdu:'PDU Courses' };
 
 // A roster cell → 'YYYY-MM-DD'. Handles a real date, an Excel serial and the
 // usual typed forms; anything else comes back empty rather than wrong.
@@ -3169,7 +3169,7 @@ function renderLmsRoster(){
     `<div class="lmsr-grp ${cls}"><div class="lmsr-grp-h"><span>${icon}</span>${escHtml(title)}<span class="n">${list.length}</span></div>
      <div class="lmsr-names">${list.map(r => escHtml(r.name) + (detail && r.why ? ' — ' + escHtml(r.why) : '')).join(detail ? '<br>' : ', ')}</div></div>`;
 
-  const opts = ['pmp','capm','intro','pdu']
+  const opts = ['pmp','capm','cpmai','intro','pdu']
     .map(s => `<option value="${s}"${s === prog ? ' selected' : ''}>${LMS_BRANCH_LABEL[s]}</option>`).join('');
 
   const todo = nw.length + add.length;
