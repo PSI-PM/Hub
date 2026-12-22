@@ -440,6 +440,13 @@ table.svy-table td.num, table.svy-table th.num { text-align:right; font-variant-
 .svy-comment { padding:11px 0; border-bottom:0.5px solid rgba(0,140,255,0.12); }
 .svy-comment p { font-size:13.5px; color:var(--gray-900); line-height:1.5; overflow-wrap:anywhere; white-space:pre-line; }
 .svy-comment div { font-size:12px; color:var(--gray-400); margin-top:3px; }
+.prof-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:12px; }
+.prof { display:flex; gap:12px; padding:14px; border:0.5px solid var(--card-border); border-radius:var(--radius); background:var(--gray-50); min-width:0; }
+.prof .name { font-size:14px; font-weight:600; color:var(--gray-900); }
+.prof .role, .prof .none { font-size:12.5px; color:var(--gray-400); }
+.prof .links { display:flex; flex-wrap:wrap; gap:4px 16px; margin-top:8px; font-size:13px; }
+.prof .links a { color:var(--blue); font-weight:600; text-decoration:none; }
+.prof .links a:hover, .prof .links a:focus-visible { text-decoration:underline; }
 @media (max-width:760px) { .svy-filters, .svy-stats { grid-template-columns:1fr 1fr; } .svy-q { grid-template-columns:1fr 40px; gap:5px 10px; } .svy-q .svy-bar { grid-column:1 / -1; grid-row:2; } }
 
 /* ── MAIN ── */
@@ -1124,11 +1131,9 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
         </div>
       </div>
 
-      <div class="card pending">
-        <h2>Instructor Resume / LinkedIn Profiles <span class="pending-tag">⏳ Ready to build</span></h2>
-        <div class="pending-body">
-          Section reserved. This can show a card per instructor with a resume link (SharePoint file) and LinkedIn profile — needs either a document library or a simple list holding those links.
-        </div>
+      <div class="card" id="profiles-card">
+        <h2>Instructor resumes and LinkedIn</h2>
+        <div id="instructor-profiles"></div>
       </div>
 
     </div>
@@ -1163,6 +1168,10 @@ const CONFIG = {
   surveyDriveId: 'b!7rbl58BYSk-Ysy4Fm79x9wryHl5AhsxIkWOY8z9PABjhn2xJwE6mTJqsuDePlwGK',
   surveyFlowFileId: '01SMLYWE2ZOBUDFLJGMRGKC6LRQYVPPYKI',   // Hub Survey Responses.xlsx
   surveyFormsFileId: '01SMLYWE7J5YAKF2UILVCZNAAH2XLY5XYE',  // PSI Project Management Survey.xlsx
+  // 'Instructor Information' library. The workbook at its top lists who shows
+  // under Instructor resumes and LinkedIn. See INSTRUCTOR PROFILES below.
+  instructorInfoDriveId: 'b!VrPMNbV7O0ig73B_8cQxVIdDFXYQo7BKvvt5k9ECqVGlmrHRC6WsRKXluUUvnhFX',
+  instructorProfilesFile: 'Hub Instructor Profiles.xlsx',
 };
 
 const SCOPES = ['Sites.ReadWrite.All','User.Read'];
@@ -1974,6 +1983,7 @@ function switchTab(tabName){
   if (tabName === 'leadership') {
     renderOnboardingTracking();
     loadSurveyResults();
+    loadInstructorProfiles();
   }
   if (tabName === 'instructor-center') {
     renderMyOnboarding();
@@ -2871,6 +2881,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.getElementById('tab-leadership').classList.contains('active')) {
     renderOnboardingTracking();
     loadSurveyResults();
+    loadInstructorProfiles();
   }
 });
 
@@ -3167,6 +3178,78 @@ function renderSurvey(){
   parts.push(h('Comments'), bar, list);
   drawComments();
   box.replaceChildren(...parts);
+}
+
+// ── INSTRUCTOR PROFILES ─────────────────────────
+// One card per row of the workbook in the Instructor Information library
+// (columns: Name, Role, LinkedIn, Folder, Resume file). With no resume file
+// named, the newest file in the person's folder with 'resume' or 'CV' in its
+// name is used. Never put profiles or links in this file: the code is public.
+let profilesLoading = false;
+const drivePath = p => p.split('/').map(x => x.trim()).filter(Boolean).map(encodeURIComponent).join('/');
+
+function linkedInUrl(text){
+  const t = String(text || '').trim();
+  try {
+    const u = new URL(/^https?:/i.test(t) ? t : 'https://' + t);
+    return /(^|\.)linkedin\.com$/i.test(u.hostname) ? 'https://' + u.host + u.pathname : null;
+  } catch { return null; }
+}
+async function findProfileFiles(root, p){
+  if (!p.folder) return {};
+  const files = (await graphGetAll(`${root}:/${drivePath(p.folder)}:/children?$select=name,webUrl,lastModifiedDateTime,file`))
+    .filter(f => f.file).sort((a,b) => b.lastModifiedDateTime.localeCompare(a.lastModifiedDateTime));
+  const pdf = files.find(f => /linkedin/i.test(f.name));
+  if (!p.resume) return { pdf, resume: files.find(f => /(^|[^a-z])(resume|cv)(?![a-z])/i.test(f.name) && !/linkedin/i.test(f.name)) };
+  try { return { pdf, resume: await graphGet(`${root}:/${drivePath(p.folder + '/' + p.resume)}?$select=name,webUrl`) }; }
+  catch(e){
+    if (!/itemNotFound/i.test(e.message)) throw e;
+    return { pdf, missing:true };
+  }
+}
+async function loadInstructorProfiles(){
+  if (!hasLeadershipAccess() || profilesLoading) return;
+  const box = document.getElementById('instructor-profiles'), had = !!box.querySelector('.prof');
+  const say = (text, extra) => box.replaceChildren(svyEl('div', { className:'empty-state' }, text,
+    extra ? svyEl('div', { style:'margin-top:12px' }, extra) : null));
+  const link = (href, textContent, className = '') => svyEl('a', { href, textContent, className, target:'_blank', rel:'noopener' });
+  profilesLoading = true;
+  if (!had) say('Loading profiles…');
+  try {
+    const root = `/drives/${CONFIG.instructorInfoDriveId}/root`;
+    const item = await graphGet(`${root}:/${drivePath(CONFIG.instructorProfilesFile)}`);
+    const res = await fetch(item['@microsoft.graph.downloadUrl']);
+    if (!res.ok) throw new Error('Download failed: ' + res.status);
+    const wb = XLSX.read(await res.arrayBuffer(), { type:'array' });
+    const people = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { raw:false, defval:'' }).map(r => {
+      const get = name => String(r[Object.keys(r).find(k => k.trim().toLowerCase() === name)] ?? '').trim();
+      return { name:get('name'), role:get('role'), linkedin:linkedInUrl(get('linkedin')), folder:get('folder'), resume:get('resume file') };
+    }).filter(p => p.name);
+    if (!people.length) return say('No one is on the profile list yet.', link(item.webUrl, 'Open the profile list'));
+    const found = await Promise.allSettled(people.map(p => findProfileFiles(root, p)));
+    const cards = people.map((p,i) => {
+      const f = found[i].value || {}, links = svyEl('div', { className:'links' });
+      if (found[i].status === 'rejected') console.error('Profile files failed:', p.name, found[i].reason);
+      if (f.resume) links.append(link(f.resume.webUrl, 'Resume'));
+      if (p.linkedin) links.append(link(p.linkedin, 'LinkedIn'));
+      if (!f.resume && f.pdf) links.append(link(f.pdf.webUrl, 'LinkedIn profile (PDF)'));
+      links.querySelectorAll('a').forEach(a => a.setAttribute('aria-label', `${a.textContent}, ${p.name}`));
+      const gaps = [found[i].status === 'rejected' ? "Couldn't open this person's folder" : f.missing ? 'The resume named in the profile list was not found' : !f.resume ? 'No resume on file' : '',
+        p.linkedin ? '' : 'No LinkedIn link'].filter(Boolean).join('. ');
+      return svyEl('div', { className:'prof' },
+        svyEl('div', { className:'avatar', textContent:p.name.split(/\s+/).map(x => x[0]).join('').slice(0,2).toUpperCase() }),
+        svyEl('div', {}, svyEl('div', { className:'name', textContent:p.name }),
+          p.role ? svyEl('div', { className:'role', textContent:p.role }) : null,
+          links.children.length ? links : null,
+          gaps ? svyEl('div', { className:'none', style:'margin-top:6px', textContent:gaps }) : null));
+    });
+    box.replaceChildren(svyEl('div', { className:'prof-grid' }, ...cards), link(item.webUrl, 'Edit the profile list →', 'view-link'));
+  } catch(e){
+    console.error('Instructor profiles failed:', e);
+    if (had) return; // keep the last ones shown
+    if (/accessDenied|itemNotFound/i.test(e.message)) say(`The Hub can't open "${CONFIG.instructorProfilesFile}" in the Instructor Information library. It was moved or renamed, or you don't have access.`);
+    else say("Couldn't load profiles.", svyEl('button', { className:'srch-btn', textContent:'Try again', onclick:loadInstructorProfiles }));
+  } finally { profilesLoading = false; }
 }
 
 // ── LIVE DATA ────────────────────────────────────
