@@ -1158,10 +1158,11 @@ const CONFIG = {
   rosterDropZonePath: 'Roster Drop Zone',
   announcementsListName: 'Hub Announcements',
   importantDatesListName: 'Hub Important Dates',
-  // Excel workbook that Microsoft Forms fills with student survey responses.
-  // It is in Scott's OneDrive; people see results only if the file is shared with them.
+  // Student survey workbooks in Scott's OneDrive. People see results only if
+  // the files are shared with them. See SURVEY RESULTS below.
   surveyDriveId: 'b!7rbl58BYSk-Ysy4Fm79x9wryHl5AhsxIkWOY8z9PABjhn2xJwE6mTJqsuDePlwGK',
-  surveyFileId: '01SMLYWE7J5YAKF2UILVCZNAAH2XLY5XYE',
+  surveyFlowFileId: '01SMLYWE2ZOBUDFLJGMRGKC6LRQYVPPYKI',   // Hub Survey Responses.xlsx
+  surveyFormsFileId: '01SMLYWE7J5YAKF2UILVCZNAAH2XLY5XYE',  // PSI Project Management Survey.xlsx
 };
 
 const SCOPES = ['Sites.ReadWrite.All','User.Read'];
@@ -2874,9 +2875,10 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ── SURVEY RESULTS ──────────────────────────────
-// Reads the Forms responses workbook after sign-in. Never put responses in this
-// file: the Hub's code is public. Forms adds new responses to the workbook only
-// when its owner opens it in Excel, hence the "Get new responses" button.
+// Reads two workbooks after sign-in and counts each response ID once. A Power
+// Automate flow adds each new response to the first. Forms itself fills the
+// second, but only when its owner opens it in Excel, so it is the backup.
+// Never put responses in this file: the Hub's code is public.
 const SURVEY_QUESTIONS = [
   { short:'Instructor knowledge',   match:/demonstrated strong knowledge/i },
   { short:'Engaging environment',   match:/positive and engaging learning environment/i },
@@ -2898,7 +2900,7 @@ const SURVEY_SCALE = [
   { score:2, label:'Disagree',          color:'#f0a0a0' },
   { score:1, label:'Strongly disagree', color:'#d03b3b' },
 ];
-const survey = { rows:[], file:null, stamp:null, loading:false,
+const survey = { rows:[], formsFile:null, flowOk:false, stamp:null, loading:false,
   period:'all', instructor:'', course:'', group:'', topic:'most', search:'', lowOnly:false, showAll:false };
 
 function svyEl(tag, props = {}, ...kids){
@@ -2918,22 +2920,37 @@ function parseSurveyRows(sheetRows){
   // first matching column that has an answer in each row.
   const cols = re => head.map((h,i) => re.test(h) ? i : -1).filter(i => i >= 0);
   const first = (row, idx) => { for (const i of idx) { const v = String(row[i] ?? '').trim(); if (v) return v; } return ''; };
-  const at = { id:cols(/^id$/i), done:cols(/^completion time$/i), who:cols(/who was your instructor/i), course:cols(/which course did you take/i) };
+  const at = { id:cols(/^(response )?id$/i), done:cols(/^(completion time|submitted \(utc\))$/i), who:cols(/who was your instructor/i), course:cols(/which course did you take/i) };
   if (!at.done.length || !at.who.length || !at.course.length) throw new Error('SURVEY_COLUMNS');
   const qCols = SURVEY_QUESTIONS.map(q => cols(q.match)), cCols = SURVEY_COMMENTS.map(c => cols(c.match));
   if (qCols.some(c => !c.length)) throw new Error('SURVEY_COLUMNS');
   const scoreOf = t => (SURVEY_SCALE.find(s => s.label.toLowerCase() === t.toLowerCase()) || {}).score ?? null;
-  const rows = sheetRows.slice(1).map(r => {
-    const serial = Number(first(r, at.done));
-    if (!serial) return null;
-    const p = XLSX.SSF.parse_date_code(serial);
+  const utc = /utc/i.test(head[at.done[0]]);
+  return sheetRows.slice(1).map(r => {
+    const date = surveyDay(first(r, at.done), utc);
+    if (!date) return null;
     return {
-      id: first(r, at.id), date: new Date(p.y, p.m - 1, p.d, 12),
+      id: first(r, at.id), date,
       instructor: first(r, at.who) || 'Not given', course: first(r, at.course) || 'Not given',
       scores: qCols.map(c => scoreOf(first(r, c))),
       comments: Object.fromEntries(SURVEY_COMMENTS.map((c,i) => [c.key, first(r, cCols[i])])),
     };
-  }).filter(Boolean).sort((a,b) => a.date - b.date);
+  }).filter(Boolean);
+}
+// Noon on the Eastern calendar day a response came in. Forms' own workbook holds
+// Eastern times; the flow writes UTC, as text or as an Excel date.
+function surveyDay(value, utc){
+  let ms;
+  if (/^[\d.]+$/.test(value)) ms = Math.round((Number(value) - 25569) * 864e5);
+  else ms = Date.parse(/Z$|UTC$/i.test(value) ? value : value.replace(/^(\d{4}-\d\d-\d\d) /, '$1T') + (/^\d{4}-/.test(value) ? 'Z' : ' UTC'));
+  if (!value || isNaN(ms)) return null;
+  const [m, d, y] = new Date(ms).toLocaleDateString('en-US', { timeZone: utc ? 'America/New_York' : 'UTC' }).split('/');
+  return new Date(y, m - 1, d, 12);
+}
+function mergeSurveyRows(lists){
+  const byId = new Map();
+  lists.flat().forEach((r,i) => { const k = r.id || `none-${i}`; if (!byId.has(k)) byId.set(k, r); });
+  const rows = [...byId.values()].sort((a,b) => a.date - b.date);
   // The form does not ask for a class number. Treat responses for the same
   // instructor and course, no more than 7 days apart, as one class.
   const open = {};
@@ -2954,20 +2971,30 @@ async function loadSurveyResults(){
   survey.loading = true;
   if (!survey.rows.length) say('Loading survey results…');
   try {
-    const item = await graphGet(`/drives/${CONFIG.surveyDriveId}/items/${CONFIG.surveyFileId}`);
-    if (item.lastModifiedDateTime === survey.stamp) return; // nothing new since the last look
-    const res = await fetch(item['@microsoft.graph.downloadUrl']);
-    if (!res.ok) throw new Error('Download failed: ' + res.status);
-    const wb = XLSX.read(await res.arrayBuffer(), { type:'array' });
-    survey.rows = parseSurveyRows(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header:1, raw:true }));
-    survey.file = item;
-    survey.stamp = item.lastModifiedDateTime;
+    const ids = [CONFIG.surveyFlowFileId, CONFIG.surveyFormsFileId];
+    const items = await Promise.allSettled(ids.map(id => graphGet(`/drives/${CONFIG.surveyDriveId}/items/${id}`)));
+    const stamp = items.map(r => r.value?.lastModifiedDateTime || '').join('|');
+    if (stamp === survey.stamp) return; // nothing new since the last look
+    const lists = await Promise.allSettled(items.map(async r => {
+      if (r.status === 'rejected') throw r.reason;
+      const res = await fetch(r.value['@microsoft.graph.downloadUrl']);
+      if (!res.ok) throw new Error('Download failed: ' + res.status);
+      const wb = XLSX.read(await res.arrayBuffer(), { type:'array' });
+      return parseSurveyRows(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header:1, raw:true }));
+    }));
+    lists.filter(l => l.status === 'rejected').forEach(l => console.error('Survey workbook failed:', l.reason));
+    const read = lists.filter(l => l.status === 'fulfilled');
+    if (!read.length) throw lists[0].reason;
+    survey.rows = mergeSurveyRows(read.map(l => l.value));
+    survey.formsFile = items[1].value || null;
+    survey.flowOk = lists[0].status === 'fulfilled';
+    survey.stamp = read.length === lists.length ? stamp : null; // look again next time if one failed
     renderSurvey();
   } catch(e){
     console.error('Survey load failed:', e);
     if (survey.rows.length) return showToast("Couldn't refresh survey results. Showing the last ones loaded.", 'error');
     const m = String(e.message);
-    if (/accessDenied|itemNotFound/i.test(m)) say("You don't have access to the survey workbook, or it was moved. Ask Scott to share it with you.");
+    if (/accessDenied|itemNotFound/i.test(m)) say("You don't have access to the survey workbooks, or they were moved. Ask Scott to share them with you.");
     else if (m === 'SURVEY_COLUMNS') say("The survey workbook's columns changed, so the Hub can't read it.");
     else say("Couldn't load survey results.", svyEl('button', { className:'srch-btn', textContent:'Try again', onclick:loadSurveyResults }));
   } finally { survey.loading = false; }
@@ -3030,13 +3057,12 @@ function renderSurvey(){
   const note = text => svyEl('p', { className:'svy-note', textContent:text });
 
   // Source line
-  const changed = new Date(survey.file.lastModifiedDateTime);
   const source = svyEl('div', { className:'svy-source' },
-    svyEl('span', { textContent: all.length
-      ? `${svyPlural(all.length)}, newest ${formatDateWithYear(all[all.length - 1].date)}. Workbook last updated ${formatDateWithYear(changed)}.`
-      : 'The survey workbook has no responses yet.' }),
-    svyEl('a', { className:'srch-btn alt', href:survey.file.webUrl, target:'_blank', rel:'noopener', textContent:'Get new responses ↗',
-      title:'Opens the workbook in Excel, which pulls in new answers from Forms. Come back here when it has loaded.' }));
+    svyEl('span', { textContent: (all.length
+      ? `${svyPlural(all.length)}, newest ${formatDateWithYear(all[all.length - 1].date)}.` : 'No survey responses yet.')
+      + (survey.flowOk ? '' : " Newer ones may be missing: the Hub couldn't read Hub Survey Responses. Ask Scott to share it with you.") }),
+    survey.formsFile ? svyEl('a', { className:'srch-btn alt', href:survey.formsFile.webUrl, target:'_blank', rel:'noopener', textContent:'Check for missed responses ↗',
+      title:'New responses arrive on their own. If one is missing, this opens the Forms workbook in Excel, which pulls in every answer. Come back here when it has loaded.' }) : null);
 
   // Filters
   const groups = [...new Set(all.filter(r => (!survey.instructor || r.instructor === survey.instructor) && (!survey.course || r.course === survey.course)).map(r => r.group))]
