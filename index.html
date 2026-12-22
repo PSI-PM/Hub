@@ -679,6 +679,13 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
       <p id="greeting-sub">Loading today's overview…</p>
     </div>
 
+    <!-- MY ONBOARDING TASKS — shown only to people with open onboarding steps -->
+    <div class="card" id="home-onboarding-card" style="margin-bottom:18px;display:none;">
+      <h2><span id="home-onboarding-title">My onboarding checklist</span> <span class="badge" id="home-onboarding-badge"></span></h2>
+      <div class="table-wrap" id="home-onboarding-list"></div>
+      <a class="view-link" id="home-onboarding-link" href="onboarding.html" target="_blank" rel="noopener">Open my checklist &rarr;</a>
+    </div>
+
     <!-- ANNOUNCEMENTS + QUICK LINKS -->
     <div class="row two-1-6-1">
       <div class="card">
@@ -713,7 +720,7 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
 
     <!-- UPCOMING CLASSES -->
     <div class="card" style="margin-bottom:18px;">
-      <h2>Upcoming classes <span class="badge">Next 45 days</span></h2>
+      <h2><span id="classes-title">Upcoming classes</span> <span class="badge" id="classes-badge">Next 45 days</span></h2>
       <div class="table-wrap">
         <table class="data-table" id="classes-table" style="display:none;">
           <thead>
@@ -730,12 +737,12 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
           <div class="skeleton-line" style="width:95%"></div>
         </div>
       </div>
-      <a class="view-link" href="https://psiprojectmanagement.sharepoint.com/sites/PSIProjectManagement/Lists/Courses/AllItems.aspx" target="_blank" rel="noopener">View full schedule &rarr;</a>
+      <a class="view-link" id="full-schedule-link" href="https://psiprojectmanagement.sharepoint.com/sites/PSIProjectManagement/Lists/Courses/AllItems.aspx" target="_blank" rel="noopener">View full schedule &rarr;</a>
     </div>
 
     <!-- INSTRUCTOR ASSIGNMENTS + IMPORTANT DATES -->
-    <div class="row two-even">
-      <div class="card">
+    <div class="row two-even" id="assignments-row">
+      <div class="card" id="assignments-card">
         <h2>Instructor assignments — active &amp; upcoming</h2>
         <div id="instructor-assignments-list">
           <div class="skeleton-line" style="width:100%"></div>
@@ -775,6 +782,13 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
     <!-- end tab-home -->
 
     <div class="tab-content" id="tab-instructor-center">
+
+      <!-- MY ONBOARDING — shown only to people with an open checklist or open steps -->
+      <div class="card" id="my-onboarding-card" style="margin-bottom:18px;display:none;">
+        <h2>My onboarding</h2>
+        <p id="my-onboarding-text" style="font-size:13.5px;color:var(--gray-400);"></p>
+        <a class="view-link" href="onboarding.html" target="_blank" rel="noopener">Open my steps &rarr;</a>
+      </div>
 
       <!-- MY UPCOMING CLASSES -->
       <div class="card" style="margin-bottom:18px;">
@@ -1065,6 +1079,12 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
       </div>
 
       <!-- LEADERSHIP SECTIONS -->
+      <div class="card" id="onboarding-tracking-card" style="margin-bottom:18px;display:none;">
+        <h2>Instructor onboarding <span class="badge">Scott and Amber only</span></h2>
+        <div class="table-wrap" id="onboarding-tracking"></div>
+        <a class="view-link" href="onboarding.html" target="_blank" rel="noopener">Open onboarding &rarr;</a>
+      </div>
+
       <div class="card pending" style="margin-bottom:18px;">
         <h2>Instructor Survey Results <span class="pending-tag">⏳ Ready to build</span></h2>
         <div class="pending-body">
@@ -1461,8 +1481,24 @@ function enterApp(){
     leadTabBtn.style.display = hasLeadershipAccess() ? '' : 'none';
   }
 
+  // Office staff see every class on Home. Everyone else sees only their own.
+  if (!seesAllClasses()) {
+    document.getElementById('classes-title').textContent = 'My upcoming classes';
+    document.getElementById('classes-badge').textContent = 'Next 90 days';
+    document.getElementById('full-schedule-link').style.display = 'none';
+    document.getElementById('assignments-card').style.display = 'none';
+    document.getElementById('assignments-row').style.gridTemplateColumns = '1fr';
+  }
+
   renderStaticSections();
+  renderMyOnboarding();
   loadDashboardData();
+}
+
+// Same people as the Operations Center: Wanda, Scott, Amber and Roy.
+function seesAllClasses(){ return hasOpsCenterAccess(); }
+function onHomeForMe(course){
+  return seesAllClasses() || isMyClass(course.fields, state.user.name || state.user.username || '');
 }
 
 // ── STATIC SECTIONS ─────────────────────────────
@@ -1905,7 +1941,11 @@ function switchTab(tabName){
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
   document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
   document.getElementById(`tab-${tabName}`).classList.add('active');
+  if (tabName === 'leadership') {
+    renderOnboardingTracking();
+  }
   if (tabName === 'instructor-center') {
+    renderMyOnboarding();
     renderMyUpcomingClasses();
     loadMyAvailability();
     initOpsSearch();
@@ -2683,6 +2723,121 @@ document.addEventListener('click', (e) => {
     document.getElementById('single-client-trigger')?.classList.remove('open');
     document.getElementById('single-client-options')?.classList.remove('open');
   }
+});
+
+// ── INSTRUCTOR ONBOARDING ───────────────────────
+// Reads the two SharePoint lists that onboarding.html creates and updates.
+// Tracking shows on the Leadership tab for these two people only. Keep this
+// in step with MANAGERS in onboarding.html.
+const ONBOARDING_TRACKERS = ['scottj@psipm.com', 'amberj@psipm.com'];
+
+async function fetchOnboarding(){
+  const base = `/sites/${CONFIG.siteHostname},${CONFIG.siteId}/lists`;
+  const lists = await graphGetAll(`${base}?$select=id,displayName`);
+  const idOf = name => (lists.find(l => l.displayName === name) || {}).id;
+  const peopleId = idOf('Onboarding Instructors'), stepsId = idOf('Onboarding Steps');
+  if (!peopleId || !stepsId) return null;
+  const [people, steps] = await Promise.all([
+    graphGetAll(`${base}/${peopleId}/items?$expand=fields&$top=500`),
+    graphGetAll(`${base}/${stepsId}/items?$expand=fields&$top=500`),
+  ]);
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+  return people.filter(p => p.fields.ChecklistState !== 'Closed').map(p => {
+    const mine = steps.map(s => s.fields).filter(f => String(f.InstructorId) === String(p.id));
+    const open = mine.filter(f => f.StepStatus !== 'Done' && f.StepStatus !== 'Does not apply')
+      .sort((a,b) => (a.DueDate || '9').localeCompare(b.DueDate || '9'));
+    return { id: p.id, fields: p.fields, total: mine.length, open,
+             late: open.filter(f => f.DueDate && f.DueDate.slice(0,10) < today).length };
+  });
+}
+function onboardingCell(tr, text, cls){
+  const td = tr.insertCell();
+  td.textContent = text;
+  if (cls) td.className = cls;
+  return td;
+}
+async function renderOnboardingTracking(){
+  const allowed = ONBOARDING_TRACKERS.includes((state.user?.username || '').trim().toLowerCase());
+  document.getElementById('onboarding-tracking-card').style.display = allowed ? '' : 'none';
+  if (!allowed) return;
+  const box = document.getElementById('onboarding-tracking');
+  const say = text => { const d = document.createElement('div'); d.className = 'empty-state'; d.textContent = text; box.replaceChildren(d); };
+  say('Loading…');
+  try {
+    const list = await fetchOnboarding();
+    if (!list) return say('Not set up yet. Open onboarding and select Set up now.');
+    if (!list.length) return say('No one is being onboarded right now.');
+    const table = document.createElement('table');
+    table.className = 'data-table';
+    table.innerHTML = '<thead><tr><th>Instructor</th><th>Steps closed</th><th>Overdue</th><th>Next step</th></tr></thead><tbody></tbody>';
+    list.forEach(o => {
+      const tr = table.tBodies[0].insertRow(), a = document.createElement('a'), next = o.open[0];
+      a.href = `onboarding.html#checklist-${o.id}`; a.target = '_blank'; a.rel = 'noopener'; a.textContent = o.fields.Title || '';
+      onboardingCell(tr, '', 'course').appendChild(a);
+      onboardingCell(tr, `${o.total - o.open.length} of ${o.total}`);
+      onboardingCell(tr, o.late ? String(o.late) : 'None').style.color = o.late ? 'var(--red)' : '';
+      const due = next && next.DueDate ? `, due ${formatDateShort(new Date(next.DueDate.slice(0,10) + 'T12:00:00'))}` : '';
+      onboardingCell(tr, next ? `${next.StepNumber} ${next.Title}${due}` : 'All steps closed').style.whiteSpace = 'normal';
+    });
+    box.replaceChildren(table);
+  } catch(e){ console.error('Onboarding load failed:', e); say("Couldn't load onboarding."); }
+}
+// Fills the Home card with the person's own open tasks, and the shorter
+// Instructor Center card with their progress.
+async function renderMyOnboarding(){
+  const card = document.getElementById('my-onboarding-card'), home = document.getElementById('home-onboarding-card');
+  const email = (state.user?.username || '').trim().toLowerCase();
+  if (!email || ONBOARDING_TRACKERS.includes(email)) return; // trackers use the Leadership tab
+  try {
+    const list = await fetchOnboarding() || [], name = state.user.name || '', first = name.trim().split(/\s+/)[0].toLowerCase();
+    const isMine = o => (o.fields.InstructorEmail || '').trim().toLowerCase() === email || (o.fields.Title || '').trim().toLowerCase() === name.trim().toLowerCase();
+    const mine = list.find(isMine);
+    const tasks = list.flatMap(o => o.open.filter(f => {
+      const owner = (f.StepOwner || '').toLowerCase();
+      return (isMine(o) && /\binstructor\b/.test(owner)) || (first && owner.split(/[^a-z]+/).includes(first)) ||
+        (/\bonboarding lead\b/.test(owner) && (o.fields.OnboardingLead || '').trim().toLowerCase() === name.trim().toLowerCase());
+    }).map(f => ({ f, o }))).sort((a,b) => (a.f.DueDate || '9').localeCompare(b.f.DueDate || '9'));
+    const show = !!(tasks.length || (mine && mine.open.length));
+    card.style.display = home.style.display = show ? '' : 'none';
+    if (!show) return;
+
+    const count = `${tasks.length} open task${tasks.length === 1 ? '' : 's'}`;
+    document.getElementById('my-onboarding-text').textContent = mine ? `${mine.total - mine.open.length} of ${mine.total} steps closed. You have ${count}.` : `You have ${count}.`;
+    document.getElementById('home-onboarding-title').textContent = mine ? 'My onboarding checklist' : 'My onboarding tasks';
+    document.getElementById('home-onboarding-badge').textContent = count;
+    const link = document.getElementById('home-onboarding-link');
+    link.href = mine ? `onboarding.html#checklist-${mine.id}` : 'onboarding.html';
+    link.textContent = tasks.length > 6 ? `See all ${tasks.length} tasks →` : 'Open my checklist →';
+
+    const box = document.getElementById('home-onboarding-list');
+    if (!tasks.length) {
+      const d = document.createElement('div'); d.className = 'empty-state';
+      d.textContent = 'Nothing for you to do right now. The remaining steps belong to the PSI team.';
+      return box.replaceChildren(d);
+    }
+    const now = new Date(), today = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+    const table = document.createElement('table');
+    table.className = 'data-table';
+    table.innerHTML = '<thead><tr><th>Task</th><th>Due</th></tr></thead><tbody></tbody>';
+    tasks.slice(0,6).forEach(({ f, o }) => {
+      const tr = table.tBodies[0].insertRow(), a = document.createElement('a'), day = (f.DueDate || '').slice(0,10);
+      a.href = `onboarding.html#checklist-${o.id}`; a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = f.Title + (mine && o.id === mine.id ? '' : `, for ${o.fields.Title}`);
+      const td = onboardingCell(tr, '', 'course'); td.style.whiteSpace = 'normal'; td.appendChild(a);
+      const due = onboardingCell(tr, day ? `${day < today ? 'Overdue, ' : ''}${formatDateShort(new Date(day + 'T12:00:00'))}` : (f.DueWording || 'No date'));
+      if (day && day < today) due.style.color = 'var(--red)';
+      if (!day) due.style.whiteSpace = 'normal';
+    });
+    box.replaceChildren(table);
+  } catch(e){ console.error('My onboarding load failed:', e); }
+}
+// Steps are marked done on the onboarding page in another browser tab, so
+// refresh the cards when the person comes back to the Hub.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !state.user) return;
+  renderMyOnboarding();
+  if (document.getElementById('tab-leadership').classList.contains('active')) renderOnboardingTracking();
 });
 
 // ── LIVE DATA ────────────────────────────────────
@@ -4688,8 +4843,9 @@ async function downloadMasterStudentList(btn){
 }
 
 function renderUpcomingClasses(){
-  const cutoff = daysFromNow(45);
+  const cutoff = daysFromNow(seesAllClasses() ? 45 : 90);
   const upcoming = state.courses.filter(c => {
+    if (!onHomeForMe(c)) return false;
     const status = fieldVal(c.fields, 'Status');
     if (status !== 'Upcoming' && status !== 'In Progress') return false;
     if (!c.fields.StartDate) return true;
@@ -4701,7 +4857,7 @@ function renderUpcomingClasses(){
   const stateEl = document.getElementById('classes-state');
 
   if (!upcoming.length){
-    stateEl.innerHTML = `<div class="empty-state">No classes scheduled in the next 60 days.</div>`;
+    stateEl.innerHTML = `<div class="empty-state">${seesAllClasses() ? 'No classes scheduled in the next 45 days.' : 'You have no classes in the next 90 days.'}</div>`;
     table.style.display = 'none';
     return;
   }
@@ -4778,6 +4934,7 @@ async function renderRecentDocuments(){
 function updateGreetingSummary(){
   const cutoff = daysFromNow(7);
   const thisWeek = state.courses.filter(c => {
+    if (!onHomeForMe(c)) return false;
     const status = fieldVal(c.fields, 'Status');
     if (status !== 'Upcoming' && status !== 'In Progress') return false;
     if (!c.fields.StartDate) return false;
@@ -4789,7 +4946,10 @@ function updateGreetingSummary(){
   const instructors = new Set();
   thisWeek.forEach(c => instructorNames(c.fields).forEach(n => instructors.add(n)));
   const dateStr = new Date().toLocaleDateString('en-US', { weekday:'long', month:'long', day:'numeric' });
-  if (thisWeek.length){
+  if (!seesAllClasses()){
+    document.getElementById('greeting-sub').textContent =
+      `${dateStr} — ${thisWeek.length ? `you have ${thisWeek.length} class${thisWeek.length===1?'':'es'}` : 'you have no classes'} this week`;
+  } else if (thisWeek.length){
     document.getElementById('greeting-sub').textContent =
       `${dateStr} — ${thisWeek.length} class${thisWeek.length===1?'':'es'} running this week across ${instructors.size} instructor${instructors.size===1?'':'s'}`;
   } else {
