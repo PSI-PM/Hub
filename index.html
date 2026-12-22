@@ -3612,7 +3612,8 @@ async function renderOpsSearch(){
 // Three states, because a blank box is ambiguous:
 //   present      — the file is in the folder
 //   not expected — the pipeline deliberately suppresses it (withdrawn student,
-//                  zero attendance, study-group course type). Not a problem.
+//                  zero attendance, below the minimum hours, study-group course
+//                  type). Not a problem.
 //   missing      — it should be there and isn't. Worth chasing.
 //
 // Folder listings are cached PER COURSE, not per student, so opening this for a
@@ -3684,6 +3685,13 @@ function docExpectations(f, map, courseType){
   const out = { transcript:null, audit:null, certificate:null };
   // Study group is certificate-only — no transcript template exists for it.
   if (isStudyGroup){ out.transcript = 'study group'; out.audit = 'study group'; }
+  // Below the minimum hours the transcript is graded U and no certificate is made.
+  // Same minimums as generate_transcripts.py; PPM is the whole 24-hour course.
+  const rule = lmsRuleFor(courseType);
+  const minHours = rule && (rule.min || (rule.label === 'PPM' ? 24 : null));
+  if (minHours && hours != null && !isNaN(hours) && hours < minHours){
+    out.certificate = `below the ${minHours}-hour minimum`;
+  }
   // Withdrawn students keep their transcript; cert and audit are suppressed.
   if (status === 'Withdrawn'){ out.audit = 'withdrawn'; out.certificate = 'withdrawn'; }
   return out;
