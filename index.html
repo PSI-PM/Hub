@@ -668,7 +668,7 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
 .date-row .date { font-size:14px; color:var(--blue); font-weight:700; min-width:54px; flex-shrink:0; }
 .date-row .label { font-size:16px; color:var(--gray-400); }
 #important-dates-list .date-row .date { min-width:96px; }
-#important-dates-list .impd-more { margin-top:14px; background:none; border:none; padding:0; color:var(--blue); font-size:16px; font-weight:600; font-family:inherit; cursor:pointer; }
+.impd-note { margin-top:14px; font-size:14px; color:var(--gray-500); line-height:1.4; }
 .impd-many { margin:16px 0 12px; }
 .impd-many textarea { font-family:inherit; line-height:1.5; }
 .date-row .date-note { display:block; font-size:14px; color:var(--gray-500); line-height:1.4; }
@@ -933,7 +933,7 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
         </div>
       </div>
       <div class="card">
-        <h2>Important dates <button class="ann-add-btn" id="impd-add-toggle" style="display:none;" onclick="toggleDateForm()">+ Add</button></h2>
+        <h2>Important dates <span class="badge" id="impd-badge">Next 90 days</span> <button class="ann-add-btn" id="impd-add-toggle" style="display:none;" onclick="toggleDateForm()">+ Add</button></h2>
         <div class="ann-form" id="impd-form" style="display:none;">
           <div class="form-grid">
             <div class="form-field">
@@ -951,6 +951,7 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
             <textarea id="impd-many" rows="5" placeholder="One per line, for example:&#10;Mar 1, 2027 | Client survey due"></textarea>
           </div>
           <button class="btn-submit-form" id="impd-many-btn" onclick="submitManyDates()">Add all</button>
+          <div class="impd-note">While this is open, the list below shows every saved date, so you can remove any with its ×.</div>
         </div>
         <div id="important-dates-list">
           <div class="skeleton-line" style="width:90%"></div>
@@ -1372,13 +1373,6 @@ const ANNOUNCEMENTS = [
     desc: "No classes scheduled that week — confirm with clients.",
     meta: "Reminder"
   }
-];
-
-// Fallback only — shown if the 'Hub Important Dates' SharePoint list doesn't
-// exist yet. Once created, dates are managed on-screen like announcements.
-const IMPORTANT_DATES = [
-  { date: "Jul 15", label: "ATP annual renewal due" },
-  { date: "Aug 1",  label: "PMP exam content outline review" }
 ];
 
 const CONTACTS = [
@@ -1961,13 +1955,15 @@ async function removeAnnouncement(itemId){
 // Same pattern as announcements: a SharePoint list found BY NAME
 // (CONFIG.importantDatesListName) with internal column names resolved at
 // runtime. Create a list called 'Hub Important Dates' with a Date column
-// named 'Date'; the label is the built-in Title. Until then, the hardcoded
-// IMPORTANT_DATES array renders as a read-only fallback.
-// Display rule: only today-forward, sorted soonest first — past dates
-// retire themselves.
+// named 'Date'; the label is the built-in Title. Until then, the
+// upcoming federal holidays still show.
+// Display rule: today through the next 90 days, soonest first. Later dates stay
+// saved and appear as they come within range. While an editor has the + Add
+// form open, every saved date shows so later ones can be checked or removed.
+const DATES_WINDOW_DAYS = 90;
 // Federal holidays are mixed in automatically from federalHolidayList() (the same
 // rules the class calendar uses), so nobody has to type them in each year.
-const HOLIDAYS_SHOWN = 12; // the next 12, so every holiday is always on the list
+const HOLIDAYS_SHOWN = 12; // the next 12 when every date is showing
 
 function upcomingFederalHolidays(){
   const today = todayDateOnly();
@@ -2070,24 +2066,33 @@ function renderImportantDates(){
   rows = rows.concat(upcomingFederalHolidays());
   rows.sort((a,b) => (a.d?.getTime() ?? Infinity) - (b.d?.getTime() ?? Infinity));
 
-  const shown = _allDatesShown ? rows : rows.slice(0, DATES_SHOWN);
-  const more = rows.length > DATES_SHOWN
-    ? `<button class="impd-more" onclick="toggleAllDates()">${_allDatesShown ? 'Show fewer dates' : `Show all ${rows.length} dates`}</button>`
+  const showAll = canEdit && dateFormOpen();
+  const shown = showAll ? rows : rows.filter(inDatesWindow);
+  document.getElementById('impd-badge').textContent = showAll ? 'All saved dates' : `Next ${DATES_WINDOW_DAYS} days`;
+  // Editors are told about saved dates that aren't showing yet (holidays aside).
+  const later = rows.filter(r => r.id && !inDatesWindow(r)).length;
+  const laterNote = canEdit && !showAll && later
+    ? `<div class="impd-note">${later} later date${later === 1 ? ' is' : 's are'} saved and will show when within ${DATES_WINDOW_DAYS} days. Use “+ Add” to see or remove ${later === 1 ? 'it' : 'them'}.</div>`
     : '';
+  if (!shown.length){
+    listEl.innerHTML = `<div class="empty-state">No dates in the next ${DATES_WINDOW_DAYS} days.</div>${laterNote}`;
+    return;
+  }
   listEl.innerHTML = shown.map(r => {
     const removeBtn = canEdit && r.id   // holidays are automatic, nothing to remove
       ? `<button class="ann-x" title="Remove date" onclick="removeImportantDate('${r.id}')">×</button>`
       : '';
     return importantDateRow(r, removeBtn);
-  }).join('') + more;
+  }).join('') + laterNote;
 }
 
-// The next few dates show at first; the rest open on request.
-const DATES_SHOWN = 10;
-let _allDatesShown = false;
-function toggleAllDates(){
-  _allDatesShown = !_allDatesShown;
-  renderImportantDates();
+function inDatesWindow(r){
+  const end = todayDateOnly();
+  end.setDate(end.getDate() + DATES_WINDOW_DAYS);
+  return !r.d || r.d <= end;
+}
+function dateFormOpen(){
+  return document.getElementById('impd-form').style.display !== 'none';
 }
 
 function renderImportantDatesFallback(){
@@ -2096,9 +2101,7 @@ function renderImportantDatesFallback(){
   const setupNote = hasOpsCenterAccess()
     ? `<div class="empty-state" style="text-align:left;padding:12px;border:0.5px dashed var(--card-border);border-radius:10px;margin-top:8px;">To manage dates from this screen, create a SharePoint list named “${escHtml(CONFIG.importantDatesListName)}” on the PSI site with one <strong style="color:var(--gray-700)">Date</strong> column (Date and time type, date only) named <strong style="color:var(--gray-700)">Date</strong>. The event label goes in Title. Found automatically on next sign-in.</div>`
     : '';
-  listEl.innerHTML = upcomingFederalHolidays().map(h => importantDateRow(h)).join('') + IMPORTANT_DATES.map(d => `
-    <div class="date-row"><span class="date">${d.date}</span><span class="label">${d.label}</span></div>
-  `).join('') + setupNote;
+  listEl.innerHTML = upcomingFederalHolidays().filter(inDatesWindow).map(h => importantDateRow(h)).join('') + setupNote;
 }
 
 function toggleDateForm(){
@@ -2106,6 +2109,7 @@ function toggleDateForm(){
   if (!form) return;
   const show = form.style.display === 'none';
   form.style.display = show ? 'block' : 'none';
+  if (state.importantDatesListId) renderImportantDates();
   if (show) document.getElementById('impd-date')?.focus();
 }
 
@@ -2205,13 +2209,14 @@ async function submitManyDates(){
       }
       left = left.slice(1);
     }
-    showToast(`${added} date${added === 1 ? '' : 's'} added ✓${skipped ? ` (${skipped} already there)` : ''}`, 'success');
+    showToast(`${added} date${added === 1 ? '' : 's'} saved ✓${skipped ? ` (${skipped} already there)` : ''}`, 'success');
     document.getElementById('impd-form').style.display = 'none';
   } catch(e){
-    showToast(`${added} added, ${left.length} left in the box: ${e.message}`, 'error');
+    showToast(`${added} saved, ${left.length} left in the box: ${e.message}`, 'error');
   }
   box.value = left.join('\n');
   if (added) await loadImportantDates();
+  else if (state.importantDatesListId) renderImportantDates();
   showLoading(false);
   btn.disabled = false; btn.textContent = 'Add all';
 }
