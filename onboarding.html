@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Instructor onboarding</title>
-<meta name="claude:search" content="Instructor onboarding tracker for PSI Project Management. Managers start a checklist for each new instructor, mark steps done, see what is overdue and edit the master checklist. Dark navy page in six collapsible stages with owners, due dates and progress bars.">
+<title>PSI PM Onboarding</title>
+<meta name="claude:search" content="Onboarding tracker for PSI Project Management. Managers start a checklist for each new instructor or staff member, mark steps done, see what is overdue and edit the master checklist. Dark navy page in six collapsible stages with owners, due dates and progress bars.">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Source+Sans+3:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://alcdn.msauth.net/browser/2.38.0/js/msal-browser.min.js"></script>
 <style>
@@ -131,7 +131,7 @@ dialog h2 { margin-bottom:6px; }
 </div>
 <header class="top">
   <a class="logo" href="./" id="hub-link" style="text-decoration:none">PSI <span>PM</span></a>
-  <span>Instructor onboarding</span>
+  <span>Onboarding</span>
   <div class="who"><span id="me"></span><button class="btn link" id="refresh" hidden>Refresh</button></div>
 </header>
 <main id="app"><p class="note">Loading…</p></main>
@@ -153,18 +153,20 @@ const CONFIG = {
   stepsList: 'Onboarding Steps',
 };
 // Only these people can track everyone's checklists, start new ones and edit the master.
-// New instructors see their own checklist. Anyone else sees only the steps they own.
+// New team members see their own checklist. Anyone else sees only the steps they own.
 // Keep this in step with ONBOARDING_TRACKERS in the Hub's index.html.
 const MANAGERS = ['scottj@psipm.com', 'amberj@psipm.com'];
+// These people can look at everyone's checklists, but change only the steps they own.
+// Keep this in step with ONBOARDING_VIEWERS in the Hub's index.html.
+const VIEWERS = ['emilym@psipm.com'];
 
 const DEMO = !!window.ONBOARDING_DEMO || /[?&]demo\b/.test(location.search);
 const SCOPES = ['Sites.ReadWrite.All', 'User.Read'];
 const SETUP_SCOPES = ['Sites.Manage.All'];
 const STATUSES = ['Not started', 'In progress', 'Waiting', 'Done', 'Does not apply'];
-const MASTER = 'MASTER';
 
-/* The starting master checklist. It is copied into SharePoint once,
-   during setup. After that, edit the master on the page, not here.
+/* The starting master checklists, one for each position. They are copied into SharePoint once,
+   during setup. After that, edit the masters on the page, not here.
    [number, step, owner, due wording, due rule, done when, extra]
    Due rule: anchor, + or -, count, then b (business days) or d (days).
    Anchors: signed, start, observe, lead, end, or a step number. */
@@ -216,9 +218,100 @@ const TEMPLATE = [
 ['6.6','Hold a 90-day check-in and close this checklist','Scott','90 days after the start date','start+90d','Every step is Done or Does not apply',{requires:'all'}],
 ['6.7','Add anything that was missed to the master checklist','Onboarding lead','Same day as 6.6','start+90d','The master is updated for the next hire'],
 ];
-const templateSteps = () => TEMPLATE.map(([no,title,owner,dueText,rule,doneWhen,x={}]) => ({
+const ADMIN_STAGES = {1:'Before the start date',2:'Accounts and access',3:'Learn the work',4:'Compliance files',5:'Partnership outreach',6:'Reviews'};
+const ADMIN_TEMPLATE = [
+['1.1','Get the signed Statement of Work on file, with the effective date','Scott','3 business days before the start date','start-3b','The signed copy is in their SharePoint folder'],
+['1.2','Decide whether the position is a contractor or an employee, and tell Amber','Scott','3 business days before the start date','start-3b','Amber knows which tax forms to collect'],
+['1.3','Name one onboarding lead','Scott','3 business days before the start date','start-3b','The lead has accepted and can open this checklist'],
+['1.4','Collect legal name, phone and mailing address','Onboarding lead','2 business days before the start date','start-2b','Amber has what is needed to set up pay'],
+['1.5','Set up pay: W-9 for a contractor, or W-4 and I-9 for an employee, and direct deposit','Amber','Before the start date','start-1b','Amber has the forms and has confirmed the bank details by calling a known phone number'],
+['2.1','Create the PSIPM email and Microsoft account, with a license','Scott*','2 business days before the start date','start-2b','They have sent an email from it'],
+['2.2','Send the welcome email with the staff onboarding guide, key dates and who to call','Onboarding lead','Same day the email works','2.1+0d','They have replied'],
+['2.3','Give access to the PSIPM Hub, including the Operations Center and Leadership tabs','Scott','Before the start date','start-1b','They can open both tabs and see everyone’s onboarding progress'],
+['2.4','Give access to the PSI PM SharePoint: enrollment and class records, Business Documents and Instructor Information','Scott*','Before the start date','start-1b','They can open all three, and the resume cards load on the Leadership tab'],
+['2.5','Share the two survey result workbooks','Scott','Before the start date','start-1b','Survey results load on their Leadership tab'],
+['2.6','Add them to the shared inbox, with permission to reply from it','Scott*','Before the start date','start-1b','They have answered a test message from the shared address'],
+['2.7','Give administrator access to the LMS','Amy*','Before the start date','start-1b','They can find a student and create a test account'],
+['2.8','Give their own login to the PMI partner account','Scott*','First working day','start+0b','They can open the toolkit and renewal pages'],
+['2.9','Set up the payment method for PMI Student Toolkits','Amber*','First working day','start+0b','They know which method to use, the limit and where receipts go'],
+['2.10','Set up Teams and calendars, add them to team chats and meetings, and introduce them to the team','Onboarding lead','First working day','start+0b','They have joined a test call and received the introduction'],
+['2.11','Hold an access call and open every system together','Onboarding lead','First working day','start+0b','Steps 2.1 to 2.10 are all marked Done',{requires:'2.1-2.10'}],
+['3.1','Read the staff onboarding guide and the Statement of Work','Team member','2 business days after the start date','start+2b','Questions are written down for the first-week call'],
+['3.2','Agree what the shared inbox covers, which messages to pass on and which replies to reuse','Scott','3 business days after the start date','start+3b','The list is written down and saved in SharePoint'],
+['3.3','Walk through one real enrollment, from the first email to the LMS','Amy and team member','3 business days after the start date','start+3b','The student is in the right class, with an LMS account'],
+['3.4','Set up the toolkit log: student, course, date and cost','Team member','1 week after the start date','start+5b','Scott and Amber can open it in SharePoint'],
+['3.5','Do the practice tasks in the guide','Team member','1 week after the start date','start+5b','Every practice task is finished'],
+['3.6','Hold the first-week call','Scott','1 week after the start date','start+5b','Questions are answered and the work for the month is agreed'],
+['3.7','Take over the inbox, enrollments and toolkit purchases','Scott and team member','2 weeks after the start date','start+10b','The team knows who handles these now, and nothing is waiting with the previous person'],
+['4.1','Hand over the PMI partner renewal file and the South Carolina license file','Scott','2 weeks after the start date','start+10b','They can open both files and know who the outside contacts are'],
+['4.2','Confirm both renewal dates and set reminders 90, 60 and 30 days ahead','Team member','3 weeks after the start date','start+21d','Both dates are under Important dates on the Hub'],
+['4.3','List what each file still needs','Team member','30 days after the start date','start+30d','Scott has the list, with a date for each missing item'],
+['4.4','Start the file of Alabama licensing requirements for the 2028 move','Team member','60 days after the start date','start+60d','The requirements and their source are listed'],
+['5.1','Decide whether partnership outreach can start','Scott','60 days after the start date','start+60d','There is a written go-ahead, or a new date to decide'],
+['5.2','Give them the outreach email template and the list of current partners and schools already in discussion','Scott','2 business days after 5.1','5.1+2b','They know who not to contact'],
+['5.3','Set up the target list and outreach log','Team member','1 week after 5.1','5.1+5b','Scott has looked over the first ten names'],
+['5.4','Send the first outreach emails and log them','Team member','1 week after 5.3','5.3+5b','Each email is logged, with an easy way to opt out'],
+['6.1','Send the first monthly summary with hours worked','Team member','30 days after the start date','start+30d','Scott and Amber have it'],
+['6.2','Match the toolkit log to paid enrollments and PSI’s payment records','Amber','5 weeks after the start date','start+35d','Every purchase matches a paid enrollment'],
+['6.3','Hold the 30-day check-in and set the baseline for later reviews','Scott','5 weeks after the start date','start+35d','Goals for month two are written down, and every overdue step has a new date'],
+['6.4','Hold the 60-day check-in','Scott','60 days after the start date','start+60d','Feedback has gone both ways, and any change is written down'],
+['6.5','Hold the 90-day review and close this checklist','Scott','90 days after the start date','start+90d','Every step is Done or Does not apply',{requires:'all'}],
+['6.6','Add anything that was missed to the master checklist','Onboarding lead','Same day as the 90-day review','start+90d','The master is updated for the next person in this position'],
+];
+const SOCIAL_STAGES = {1:'Before the start date',2:'Accounts and access',3:'Learn the work',4:'Start posting',5:'More accounts',6:'Reviews'};
+const SOCIAL_TEMPLATE = [
+['1.1','Get the signed position document on file, with the effective date','Scott','3 business days before the start date','start-3b','The signed copy is in their SharePoint folder'],
+['1.2','Decide whether the position is a contractor or an employee, and tell Amber','Scott','3 business days before the start date','start-3b','Amber knows which tax forms to collect'],
+['1.3','Name one onboarding lead','Scott','3 business days before the start date','start-3b','The lead has accepted and can open this checklist'],
+['1.4','Collect legal name, phone and mailing address','Onboarding lead','2 business days before the start date','start-2b','Amber has what is needed to set up pay'],
+['1.5','Set up pay: W-9 for a contractor, or W-4 and I-9 for an employee, and direct deposit','Amber','Before the start date','start-1b','Amber has the forms and has confirmed the bank details by calling a known phone number'],
+['2.1','Create the PSIPM email and Microsoft account, with a license','Scott*','2 business days before the start date','start-2b','They have sent an email from it'],
+['2.2','Send the welcome email with the staff onboarding guide, key dates and who to call','Onboarding lead','Same day the email works','2.1+0d','They have replied'],
+['2.3','Give access to the PSIPM Hub','Scott','Before the start date','start-1b','Their tasks show on the Hub’s Home page'],
+['2.4','Give access to the Marketing folder and course materials in SharePoint','Scott*','Before the start date','start-1b','They can open the PMI logos, the flyers and the slides'],
+['2.5','Add them to the LinkedIn page as a content admin','Scott','Before the start date','start-1b','They can start a draft post as PSI'],
+['2.6','Add them to PSI’s Meta business account and assign the Facebook page','Scott','Before the start date','start-1b','They can start a draft post and open the page’s results'],
+['2.7','Assign the Instagram account in the same Meta business account','Scott','Before the start date','start-1b','They can start a draft post and open the account’s results'],
+['2.8','Invite them to the X (Twitter) account as a contributor','Scott','Before the start date','start-1b','They have accepted and can open the account'],
+['2.9','Add them to PSI’s Canva team','Scott','Before the start date','start-1b','They can open the PSI PM brand kit'],
+['2.10','Check that PSI controls every social account, and list any others in PSI’s name','Scott','First working day','start+0b','Scott is the main administrator of each one, the recovery email belongs to PSI, and two-step sign-in is on'],
+['2.11','Set up Teams and calendars, add them to team chats and meetings, and introduce them to the team','Onboarding lead','First working day','start+0b','They have joined a test call and received the introduction'],
+['2.12','Hold an access call and open every account together','Onboarding lead','First working day','start+0b','Steps 2.1 to 2.11 are all marked Done',{requires:'2.1-2.11'}],
+['3.1','Share the current logo, brand colors, course flyers, class schedule and company booklet','Scott','First working day','start+0b','They are all in the Marketing folder, and old versions are marked'],
+['3.2','Read the staff onboarding guide and the position document','Team member','2 business days after the start date','start+2b','Questions are written down for the first-week call'],
+['3.3','Read the PMI marketing toolkit and its rules on names and logos','Team member','3 business days after the start date','start+3b','They can say which PMI logos and claims PSI may use'],
+['3.4','Review PSI’s existing posts, courses and audience','Team member','1 week after the start date','start+5b','Scott has a short list of what to keep, change and stop'],
+['3.5','Record the starting numbers for every account','Team member','1 week after the start date','start+5b','Followers and the last 90 days of LinkedIn results are saved'],
+['3.6','Do the practice tasks in the guide','Team member','1 week after the start date','start+5b','Every practice task is finished'],
+['3.7','Hold the first-week call','Scott','1 week after the start date','start+5b','Questions are answered and the work for the month is agreed'],
+['4.1','Agree on topics, how often to post, who approves and how quickly','Scott and team member','1 week after the start date','start+5b','It is written at the top of the content calendar'],
+['4.2','Plan the first month in the content calendar','Team member','2 weeks after the start date','start+10b','Scott has approved the calendar'],
+['4.3','Update the logo, description and website link on every account','Team member','2 weeks after the start date','start+10b','All accounts match, and Scott approved the wording'],
+['4.4','Publish the first approved LinkedIn post','Team member','2 weeks after the start date','start+10b','The post is live and its link is in the calendar'],
+['4.5','Keep up two to three LinkedIn posts a week for four weeks','Team member','4 weeks after 4.4','4.4+28d','The calendar shows at least eight posts, within the monthly hours'],
+['5.1','Decide whether to start posting on Facebook and Instagram','Scott','60 days after the start date','start+60d','There is a written go-ahead, or a new date to decide'],
+['5.2','Add Facebook and Instagram to the content calendar','Team member','2 weeks after 5.1','5.1+10b','The first posts are approved, and the plan fits the monthly hours'],
+['5.3','Decide whether to use, pause or close the X account','Scott','60 days after the start date','start+60d','The decision is in the content calendar'],
+['6.1','Send the first monthly summary with hours worked','Team member','30 days after the start date','start+30d','Scott and Amber have it'],
+['6.2','Hold the 30-day check-in and set the baseline for later reviews','Scott','5 weeks after the start date','start+35d','Goals for month two are written down, and every overdue step has a new date'],
+['6.3','Hold the 60-day check-in','Scott','60 days after the start date','start+60d','Feedback has gone both ways, and any change is written down'],
+['6.4','Hold the 90-day review and close this checklist','Scott','90 days after the start date','start+90d','Every step is Done or Does not apply',{requires:'all'}],
+['6.5','Add anything that was missed to the master checklist','Onboarding lead','Same day as the 90-day review','start+90d','The master is updated for the next person in this position'],
+];
+/* One entry for each position. A person's position is saved in the Courses column, because
+   staff do not teach. Anyone whose Courses value is not a staff position is an instructor.
+   master is the InstructorId that marks the position's master steps. */
+const POSITIONS = [
+  { key:'instructor', name:'Instructor', master:'MASTER', stages:STAGES, template:TEMPLATE, doc:'MOU', self:'Instructor' },
+  { key:'admin', name:'Administrative Manager', master:'MASTER-ADMIN', stages:ADMIN_STAGES, template:ADMIN_TEMPLATE, doc:'Statement of Work', self:'Team member' },
+  { key:'social', name:'Social Media Manager', master:'MASTER-SOCIAL', stages:SOCIAL_STAGES, template:SOCIAL_TEMPLATE, doc:'Position document', self:'Team member' },
+];
+const positionOf = p => POSITIONS.find((x,i) => i && x.name===(p?.courses||'').trim()) || POSITIONS[0];
+const isStaff = pos => pos!==POSITIONS[0];
+const templateSteps = pos => pos.template.map(([no,title,owner,dueText,rule,doneWhen,x={}]) => ({
   no, title, owner, dueText, rule, doneWhen, gate:x.gate ? 'Yes' : '', requires:x.requires || '',
-  stage:STAGES[no.split('.')[0]], status:'Not started', due:'', note:'', doneOn:'', doneBy:'' }));
+  stage:pos.stages[no.split('.')[0]], status:'Not started', due:'', note:'', doneOn:'', doneBy:'' }));
+const masterSteps = pos => templateSteps(pos).map(s=>({...s,person:pos.master,personName:pos===POSITIONS[0]?'Master checklist':`Master checklist, ${pos.name}`}));
 
 /* SharePoint columns. key on the page, column name, column type */
 const PEOPLE_COLS = [['name','Title'],['email','InstructorEmail'],['lead','OnboardingLead'],['signed','MOUSigned','date'],['start','StartDate','date'],
@@ -266,20 +359,22 @@ function dueFor(step, person, steps){
 /* ── state ─────────────────────────────────────── */
 let me = null, store = null, people = [], steps = [], view = {page:'home'}, filter = 'all', ownerFilter = '', openStages = new Set();
 const isManager = () => MANAGERS.includes((me.email||'').toLowerCase());
+const isViewer = () => VIEWERS.includes((me.email||'').toLowerCase());
+const missingMasters = () => POSITIONS.filter(x=>!steps.some(s=>s.person===x.master));
 const firstName = () => (me.name||'').trim().split(/\s+/)[0].toLowerCase();
 const isPerson = p => (p.email && p.email.toLowerCase()===me.email.toLowerCase()) || (p.name||'').trim().toLowerCase()===(me.name||'').trim().toLowerCase();
 const stepsOf = id => steps.filter(s=>s.person===String(id)).sort(byNo);
 function owns(s, p){
   const words=(s.owner||'').toLowerCase();
-  if(isPerson(p) && /\binstructor\b/.test(words)) return true;
+  if(isPerson(p) && /\b(instructor|team member)\b/.test(words)) return true;
   if(/\bonboarding lead\b/.test(words) && (p.lead||'').trim().toLowerCase()===(me.name||'').trim().toLowerCase()) return true;
   return !!firstName() && words.split(/[^a-z]+/).includes(firstName());
 }
-const seesAll = p => isManager() || isPerson(p);
+const seesAll = p => isManager() || isViewer() || isPerson(p);
 const visible = p => stepsOf(p.id).filter(s=>seesAll(p)||owns(s,p));
-const canSee = p => isManager() || isPerson(p) || stepsOf(p.id).some(s=>owns(s,p));
+const canSee = p => seesAll(p) || stepsOf(p.id).some(s=>owns(s,p));
 const canEdit = (s,p) => isManager() || owns(s,p);
-const ownerLabel = (s,p) => (s.owner||'').replace(/\binstructor\b/gi, p.name.split(' ')[0]).replace(/\bonboarding lead\b/gi, p.lead || 'Onboarding lead');
+const ownerLabel = (s,p) => (s.owner||'').replace(/\b(instructor|team member)\b/gi, p.name.split(' ')[0]).replace(/\bonboarding lead\b/gi, p.lead || 'Onboarding lead');
 
 /* ── SharePoint (Microsoft Graph) ──────────────── */
 class SharePointStore {
@@ -375,10 +470,10 @@ class DemoStore {
   id(){ return String(this.n++); }
   fill(){
     const ago=n=>shift(today(),-n,'d'), fwd=n=>shift(today(),n,'d');
-    this.s=templateSteps().map(s=>({...s,id:this.id(),person:MASTER,personName:'Master checklist'}));
+    this.s=POSITIONS.flatMap(masterSteps).map(s=>({...s,id:this.id()}));
     const mk=(o,done,extra={})=>{
       const p={id:this.id(),lead:'Scott Johnson',state:'Active',co:'',note:'',...o}; this.p.push(p);
-      const list=templateSteps().map(s=>({...s,id:this.id(),person:p.id,personName:p.name}));
+      const list=templateSteps(positionOf(p)).map(s=>({...s,id:this.id(),person:p.id,personName:p.name}));
       for(const s of list){ if(done.includes(s.no)) Object.assign(s,{status:'Done',doneOn:ago(3),doneBy:'Scott Johnson'}); Object.assign(s,extra[s.no]); }
       for(const s of list) s.due=dueFor(s,p,list); this.s.push(...list);
     };
@@ -386,6 +481,8 @@ class DemoStore {
       ['1.1','1.2','1.3','1.4','1.5','2.1','2.2','2.3','2.5','2.6','2.8','2.9','3.3','4.1'],
       {'3.1':{status:'Does not apply'},'3.2':{status:'Does not apply'},'2.4':{status:'In progress',note:'Sound test failed on the first try. Trying a new headset.'},'2.7':{status:'Waiting',note:'Waiting for the invitation to be accepted.'}});
     mk({name:'Morgan Ellis',email:'morgane@example.com',signed:ago(1),start:fwd(14),courses:'Practical Project Management',observeClass:'',observe:'',leadClass:'',leadDate:'',end:''},['1.1','1.2','1.3']);
+    mk({name:'Riley Chen',email:'rileyc@example.com',signed:ago(9),start:ago(2),courses:'Administrative Manager'},['1.1','1.2','1.3','1.4','1.5','2.1','2.2','2.3','2.4','2.6','2.10'],{'2.8':{status:'Waiting',note:'PMI is sending the login.'}});
+    mk({name:'Casey Brooks',email:'caseyb@example.com',signed:ago(9),start:ago(2),courses:'Social Media Manager'},['1.1','1.2','1.3','1.4','1.5','2.1','2.2','2.3','2.5','2.9']);
   }
   async load(){ return structuredClone({people:this.p,steps:this.s}); }
   async addPerson(o){ const p={...o,id:this.id()}; this.p.push(p); return {...p}; }
@@ -411,15 +508,17 @@ function progress(id){ const l=stepsOf(id), d=l.filter(closed).length; return { 
 function homePage(){
   const mgr=isManager(), seen=people.filter(canSee), active=seen.filter(p=>p.state!=='Closed'), old=seen.filter(p=>p.state==='Closed'&&seesAll(p)), cards=active.filter(seesAll);
   const card=p=>{ const g=progress(p.id); return `<button class="person" data-do="open" data-id="${esc(p.id)}"><strong>${esc(p.name)}</strong>
+    <small>${esc(positionOf(p).name)}</small>
     <small>${p.start?`${p.start>today()?'Starts':'Started'} ${show(p.start)}`:'No start date yet'}</small><div class="bar"><i style="width:${g.pct}%"></i></div>
     <small>${g.d} of ${g.l.length} steps closed</small>${g.late?`<small class="late">${g.late} overdue</small>`:''}</button>`; };
   const soon=shift(today(),14,'d');
   let due=active.flatMap(p=>visible(p).filter(s=>!closed(s)&&(seesAll(p)?s.due&&s.due<=soon:true)).map(s=>({s,p,o:ownerLabel(s,p).replace('*','')})));
   const owners=[...new Set(due.map(d=>d.o))].sort(); if(!owners.includes(ownerFilter)) ownerFilter='';
   due=due.filter(d=>!ownerFilter||d.o===ownerFilter).sort((a,b)=>(a.s.due||'9').localeCompare(b.s.due||'9')||byNo(a.s,b.s));
-  return `<div class="head"><div><h1>Instructor onboarding</h1><p>${mgr?'One checklist for every new instructor, with an owner and a due date on each step.':cards.length?'Your onboarding steps. Mark each one as you finish it.':'The onboarding steps you own. Select one to update it.'}</p></div>
-    ${mgr?`<div class="acts"><button class="btn main" data-do="new">New instructor</button><button class="btn" data-do="master">Master checklist</button><button class="btn" data-do="import">Import</button></div>`:''}</div>
-    ${cards.length?`<div class="people">${cards.map(card).join('')}</div>`:active.length?'':`<section class="panel"><p class="empty">${mgr?'No active checklists. Select New instructor to start one.':'You have no onboarding steps. If you are a new instructor, ask your onboarding lead to check the email address on your checklist.'}</p></section>`}
+  return `<div class="head"><div><h1>Onboarding</h1><p>${mgr?'One checklist for every new team member, with an owner and a due date on each step.':isViewer()?'Everyone’s onboarding progress. You can update the steps you own.':cards.length?'Your onboarding steps. Mark each one as you finish it.':'The onboarding steps you own. Select one to update it.'}</p></div>
+    ${mgr?`<div class="acts"><button class="btn main" data-do="new">New team member</button><button class="btn" data-do="master">Master checklists</button><button class="btn" data-do="import">Import</button></div>`:''}</div>
+    ${mgr&&missingMasters().length?`<div class="gate">The master checklist for ${missingMasters().map(x=>x.name).join(' and ')} is not in SharePoint yet. <button class="btn" data-do="masters">Add it now</button></div>`:''}
+    ${cards.length?`<div class="people">${cards.map(card).join('')}</div>`:active.length?'':`<section class="panel"><p class="empty">${mgr?'No active checklists. Select New team member to start one.':'You have no onboarding steps. If you are new, ask your onboarding lead to check the email address on your checklist.'}</p></section>`}
     ${active.length?`<section class="panel"><div class="chips" style="justify-content:space-between"><h2 style="margin:0">${cards.length?'Overdue and due in the next two weeks':'Your open steps'}</h2>
       ${owners.length>1?`<label class="note">Owner <select id="owner" data-change="owner" style="width:auto"><option value="">Everyone</option>${owners.map(o=>`<option ${o===ownerFilter?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`:''}</div>
       ${due.map(({s,p,o})=>`<button class="due" data-do="open" data-id="${esc(p.id)}" data-stage="${esc(s.stage)}"><span class="${late(s)?'late':''}">${show(s.due)||'No date'}</span><b>${esc(s.no)} ${esc(s.title)}</b><span>${esc(o)}${isPerson(p)?'':`, for ${esc(p.name)}`}</span></button>`).join('')||'<p class="empty">Nothing is due.</p>'}</section>`:''}
@@ -431,7 +530,7 @@ const stageBox=(name,list,label,body)=>`<details class="stage" data-stage="${esc
 
 function personPage(){
   const p=people.find(x=>x.id===view.id); if(!p||!canSee(p)) return homePage();
-  const g=progress(p.id), mgr=isManager(), full=seesAll(p), gate=g.l.filter(s=>s.gate==='Yes'), open=gate.filter(s=>!closed(s));
+  const g=progress(p.id), mgr=isManager(), full=seesAll(p), pos=positionOf(p), staff=isStaff(pos), gate=g.l.filter(s=>s.gate==='Yes'), open=gate.filter(s=>!closed(s));
   const tests={all:()=>true,open:s=>!closed(s),late,mine:s=>owns(s,p)&&!closed(s)};
   const row=s=>{ const ed=canEdit(s,p); return `<div class="step ${closed(s)?'fin':''}"><span class="n">${esc(s.no)}</span>
     <div><div class="t">${esc(s.title)}</div><p>Done when: ${esc(s.doneWhen)}</p>${s.note?`<p>Note: ${esc(s.note)}</p>`:''}
@@ -441,22 +540,25 @@ function personPage(){
   const fact=(t,v,w)=>v?`<div class="${w||''}"><dt>${t}</dt><dd>${esc(v)}</dd></div>`:'';
   const shown=stagesOf(visible(p)).map(([n,l])=>{ const f=l.filter(tests[filter]); return f.length?stageBox(n,l,`${l.filter(closed).length} of ${l.length}`,f.map(row).join('')):''; }).join('');
   return `<button class="btn link" data-do="home">Back to all checklists</button>
-    <div class="head"><div><h1>${esc(p.name)}</h1>${full?`<p>${g.d} of ${g.l.length} steps closed${g.late?`, <span class="late">${g.late} overdue</span>`:''}</p><div class="bar"><i style="width:${g.pct}%"></i></div>`:'<p>The steps you own for this instructor.</p>'}</div>
+    <div class="head"><div><h1>${esc(p.name)}</h1>${full?`<p>${g.d} of ${g.l.length} steps closed${g.late?`, <span class="late">${g.late} overdue</span>`:''}</p><div class="bar"><i style="width:${g.pct}%"></i></div>`:'<p>The steps you own for this person.</p>'}</div>
     ${mgr?`<div class="acts"><button class="btn" data-do="details">Edit details</button><button class="btn" data-do="add">Add a step</button>${p.state==='Closed'?'<button class="btn" data-do="reopen">Reopen</button>':g.l.length&&g.d===g.l.length?'<button class="btn main" data-do="close">Close checklist</button>':''}</div>`:''}</div>
     ${!g.l.length&&mgr?'<div class="gate">This checklist has no steps yet. <button class="btn" data-do="fill">Copy the master steps</button></div>':''}
     ${full&&gate.length?`<div class="gate ${open.length?'':'ok'}">${open.length?`Not cleared to lead a PMP or CAPM class yet. Still open: ${open.map(s=>esc(s.no)).join(', ')}.`:'PMI authorization steps are closed, so they can lead a PMP or CAPM class.'}</div>`:''}
-    ${full?`<section class="panel"><dl class="facts">${fact('Onboarding lead',p.lead)}${fact('MOU signed',show(p.signed)||'Not yet')}${fact('Start date',show(p.start))}${fact('Courses',p.courses)}
+    ${full?`<section class="panel"><dl class="facts">${fact('Onboarding lead',p.lead)}${fact('Position',pos.name)}${fact(pos.doc+' signed',show(p.signed)||'Not yet')}${fact('Start date',show(p.start))}${staff?'':fact('Courses',p.courses)}
       ${fact('First class to observe',[p.observeClass,p.observe&&'starts '+show(p.observe)].filter(Boolean).join(', '))}${fact('First class to lead',[p.leadClass,p.leadDate&&show(p.leadDate)+(p.end?' to '+show(p.end):'')].filter(Boolean).join(', '))}${fact('Co-instructor',p.co)}${mgr?fact('Notes for Scott and Amber',p.note,'wide'):''}</dl></section>`:''}
     <div class="chips">${[['all','All steps'],['open','Open'],['late','Overdue'],['mine','Mine']].map(([k,t])=>`<button data-do="filter" data-id="${k}" id="f-${k}" aria-pressed="${filter===k}">${t}</button>`).join('')}</div>
     ${shown||(g.l.length?'<p class="empty">No steps match this filter.</p>':'')}
     ${g.l.some(s=>(s.owner||'').includes('*'))?'<p class="note">* This owner is proposed and not yet confirmed.</p>':''}`;
 }
 
+const masterPosition = () => POSITIONS.find(x=>x.key===view.id) || POSITIONS[0];
 function masterPage(){
   if(!isManager()) return homePage();
-  const l=stepsOf(MASTER);
+  const pos=masterPosition(), l=stepsOf(pos.master);
   const row=s=>`<div class="step"><span class="n">${esc(s.no)}</span><div><div class="t">${esc(s.title)}</div><p>Done when: ${esc(s.doneWhen)}</p></div><div class="own">${esc(s.owner)}<span>${esc(s.dueText)}</span></div><div class="st"><button class="btn" data-do="step" data-id="${esc(s.id)}" aria-label="Edit step ${esc(s.no)}">Edit</button></div></div>`;
-  return `<button class="btn link" data-do="home">Back to all checklists</button><div class="head"><div><h1>Master checklist</h1><p>Every new instructor gets a copy of these ${l.length} steps. Changes here apply to the next new instructor, not to checklists already started.</p></div><div class="acts"><button class="btn main" data-do="add">Add a step</button></div></div>
+  return `<button class="btn link" data-do="home">Back to all checklists</button><div class="head"><div><h1>Master checklist</h1><p>Every new ${pos===POSITIONS[0]?'instructor':esc(pos.name)} gets a copy of these ${l.length} steps. Changes here apply to the next person, not to checklists already started.</p></div>${l.length?'<div class="acts"><button class="btn main" data-do="add">Add a step</button></div>':''}</div>
+    <div class="chips">${POSITIONS.map(x=>`<button data-do="position" data-id="${x.key}" id="m-${x.key}" aria-pressed="${x===pos}">${x.name}</button>`).join('')}</div>
+    ${l.length?'':'<div class="gate">This master checklist is not in SharePoint yet. <button class="btn" data-do="masters">Add it now</button></div>'}
     ${stagesOf(l).map(([n,x])=>stageBox(n,x,`${x.length} steps`,x.map(row).join(''))).join('')}`;
 }
 
@@ -472,13 +574,15 @@ function dialog(html, onSave){
 const field=(k,label,v='',type='text',more='')=>`<label>${label}<input name="${k}" type="${type}" value="${esc(v)}" ${more}></label>`;
 const foot=(label,extra='')=>`<div class="foot">${extra}<button type="button" class="btn" data-do="cancel">Cancel</button><button type="submit" class="btn main" data-label="${label}">${label}</button></div>`;
 
-function detailFields(p){
-  return field('name','Name',p.name,'text','required maxlength="120"')+field('email','PSIPM email',p.email,'email')+
-    field('lead','Onboarding lead',p.lead??me.name,'text','required')+field('courses','Courses they will teach',p.courses)+
-    field('signed','MOU signed on',p.signed,'date')+field('start','Start date',p.start,'date','required')+
+function detailFields(p, pos){
+  const common=field('name','Name',p.name,'text','required maxlength="120"')+field('email','PSIPM email',p.email,'email')+
+    field('lead','Onboarding lead',p.lead??me.name,'text','required');
+  const dates=field('signed',pos.doc+' signed on',p.signed,'date')+field('start','Start date',p.start,'date','required');
+  return common+(isStaff(pos)?`<input type="hidden" name="courses" value="${esc(pos.name)}">`+dates:
+    field('courses','Courses they will teach',p.courses)+dates+
     field('observeClass','First class to observe',p.observeClass)+field('observe','Observation starts',p.observe,'date')+
     field('leadClass','First class to lead',p.leadClass)+field('co','Co-instructor, if shared',p.co)+
-    field('leadDate','First class starts',p.leadDate,'date')+field('end','First class ends',p.end,'date')+
+    field('leadDate','First class starts',p.leadDate,'date')+field('end','First class ends',p.end,'date'))+
     `<label class="wide">Notes, shown only to Scott and Amber on this page<textarea name="note" rows="3">${esc(p.note)}</textarea></label>`;
 }
 const PRIVATE='<p class="note">Keep bank details and Social Security numbers out of this page. Everyone with access to the SharePoint site can open its lists.</p>';
@@ -487,7 +591,7 @@ function checkDates(v){
   if(v.end&&v.leadDate&&v.end<v.leadDate) throw new Error('The first class ends before it starts. Check the two dates.');
 }
 async function copyMaster(p, skip=[], button){
-  const master=stepsOf(MASTER); if(!master.length) throw new Error('The master checklist is empty.');
+  const master=stepsOf(positionOf(p).master); if(!master.length) throw new Error('The master checklist for this position is empty. Add it first, from Master checklists.');
   const list=master.map(({id,...s})=>({...s,person:p.id,personName:p.name,status:skip.includes(s.no)?'Does not apply':'Not started',due:'',note:'',doneOn:'',doneBy:''}));
   for(const s of list) s.due=dueFor(s,p,list);
   await saveSteps(list, button);
@@ -498,22 +602,25 @@ async function saveSteps(list, button){
     const made=(e.done||[]).filter(Boolean).map(i=>String(i.id)); if(made.length) await store.removeSteps(made).catch(()=>{});
     throw e; }
 }
-function newDialog(){
-  const has=t=>stepsOf(MASTER).filter(s=>s.title.startsWith(t)).map(s=>s.no);
+function newDialog(pos=POSITIONS[0], keep={}){
+  const has=t=>stepsOf(POSITIONS[0].master).filter(s=>s.title.startsWith(t)).map(s=>s.no);
   let made=null;
-  dialog(`<h2>New instructor</h2>${PRIVATE}<div class="form">${detailFields({})}
-    <label class="check wide"><input type="checkbox" name="atp">Already a PMI ATP Instructor for every course they will teach</label>
+  const f=dialog(`<h2>New team member</h2>${PRIVATE}<div class="form">
+    <label class="wide">Position<select name="position">${POSITIONS.map(x=>`<option value="${x.key}" ${x===pos?'selected':''}>${x.name}</option>`).join('')}</select></label>${detailFields(keep,pos)}
+    ${isStaff(pos)?'':`<label class="check wide"><input type="checkbox" name="atp">Already a PMI ATP Instructor for every course they will teach</label>
     <label class="check wide"><input type="checkbox" name="ins" checked>Their MOU requires liability insurance</label>
-    <label class="check wide"><input type="checkbox" name="partner" checked>Their first class is for a college or company</label></div>
+    <label class="check wide"><input type="checkbox" name="partner" checked>Their first class is for a college or company</label>`}</div>
     <p class="note" style="margin-bottom:14px">Due dates fill in from the dates above. Steps waiting on a missing date get one when you add it.</p>${foot('Create checklist')}`,
-    async (v,f,b)=>{ checkDates(v); const {atp,ins,partner,...o}=v;
-      const skip=[...(atp?[...has('Buy PMI ATP'),...has('Complete the ATP')]:[]),...(ins?[]:has('Collect proof of professional')),...(partner?[]:has('Check for partner rules'))];
-      if(made){ await store.patchPerson(made.id,o); Object.assign(made,o); } else { made=await store.addPerson({...o,state:'Active'}); people.push(made); }
+    async (v,f,b)=>{ checkDates(v); const {atp,ins,partner,position,...o}=v;
+      const skip=isStaff(pos)?[]:[...(atp?[...has('Buy PMI ATP'),...has('Complete the ATP')]:[]),...(ins?[]:has('Collect proof of professional')),...(partner?[]:has('Check for partner rules'))];
+      if(made){ await store.patchPerson(made.id,o); Object.assign(made,o); } else { made=await store.addPerson({...o,state:'Active'}); people.push(made); f.elements.position.disabled=true; }
       await copyMaster(made,skip,b); view={page:'person',id:made.id}; filter='all'; openStages=new Set([stepsOf(made.id)[0].stage]); toast('Checklist created'); });
+  // Another position has other fields, so draw the form again and keep what was typed.
+  f.elements.position.onchange=e=>{ const {name,email,lead,signed,start,note}=Object.fromEntries(new FormData(f)); newDialog(POSITIONS.find(x=>x.key===e.target.value),{name,email,lead,signed,start,note}); };
 }
 function detailsDialog(){
   const p=people.find(x=>x.id===view.id);
-  dialog(`<h2>Edit details</h2>${PRIVATE}<div class="form">${detailFields(p)}</div><p class="note" style="margin-bottom:14px">Changing a date moves the open steps that depend on it. Due dates you set by hand stay put.</p>${foot('Save','<button type="button" class="btn danger" data-do="delete">Delete checklist</button>')}`,
+  dialog(`<h2>Edit details</h2>${PRIVATE}<div class="form">${detailFields(p,positionOf(p))}</div><p class="note" style="margin-bottom:14px">Changing a date moves the open steps that depend on it. Due dates you set by hand stay put.</p>${foot('Save','<button type="button" class="btn danger" data-do="delete">Delete checklist</button>')}`,
     async v=>{ checkDates(v); const before={...p}; await store.patchPerson(p.id,v); Object.assign(p,v); await redate(p,before); toast('Saved'); });
 }
 // Moves open steps whose date came from a rule. Hand-set dates are left alone.
@@ -523,30 +630,31 @@ async function redate(p, before, beforeSteps){
     const was=dueFor(s,before,old), next=dueFor(s,p,now);
     if(next!==s.due && (s.due===was||!s.due) && (next||was)){ await store.patchStep(s.id,{due:next}); s.due=next; } }
 }
-const ANCHORS=[['','No date, wording only'],['signed','MOU signed'],['start','Start date'],['observe','First observation starts'],['lead','First class starts'],['end','First class ends']];
+const anchorsFor=pos=>[['','No date, wording only'],['signed',pos.doc+' signed'],['start','Start date'],...(isStaff(pos)?[]:CLASS_ANCHORS)];
+const CLASS_ANCHORS=[['observe','First observation starts'],['lead','First class starts'],['end','First class ends']];
 function stepDialog(s){
-  const master=view.page==='master', mgr=isManager(), p=people.find(x=>x.id===view.id), isNew=!s;
+  const master=view.page==='master', mgr=isManager(), p=people.find(x=>x.id===view.id), isNew=!s, pos=master?masterPosition():positionOf(p);
   s=s||{no:'',title:'',owner:'',dueText:'',rule:'',doneWhen:'',due:'',note:'',gate:'',requires:'',status:'Not started'};
   if(!mgr) return dialog(`<h2>Step ${esc(s.no)}</h2><p>${esc(s.title)}</p><div class="form"><label class="wide">Note<textarea name="note" rows="4">${esc(s.note)}</textarea></label></div>${foot('Save')}`,
     async v=>{ await store.patchStep(s.id,v); Object.assign(s,v); toast('Saved'); });
-  const m=RULE.exec(s.rule)||[], n=Number(m[2]||0), list=stepsOf(master?MASTER:p.id);
-  const anchors=[...ANCHORS,...list.filter(x=>x.id!==s.id).map(x=>[x.no,`Step ${x.no} is done`])];
+  const m=RULE.exec(s.rule)||[], n=Number(m[2]||0), list=stepsOf(master?pos.master:p.id);
+  const anchors=[...anchorsFor(pos),...list.filter(x=>x.id!==s.id).map(x=>[x.no,`Step ${x.no} is done`])];
   const stages=stagesOf(list).map(([name,l])=>[l[0].no.split('.')[0],name]);
   dialog(`<h2>${isNew?'Add a step':'Edit step '+esc(s.no)}</h2><div class="form">
     ${isNew?`<label class="wide">Stage<select name="stageNo">${stages.map(([k,t])=>`<option value="${esc(k)}">${esc(k)}: ${esc(t)}</option>`).join('')}</select></label>`:''}
     <label class="wide">Step<textarea name="title" rows="2" required maxlength="250">${esc(s.title)}</textarea></label>
     <label class="wide">Done when<textarea name="doneWhen" rows="2" required maxlength="250">${esc(s.doneWhen)}</textarea></label>
-    ${field('owner','Owner',s.owner,'text','required list="owners"')}<datalist id="owners"><option>Instructor<option>Onboarding lead<option>Scott<option>Amber<option>Emily</datalist>
+    ${field('owner','Owner',s.owner,'text','required list="owners"')}<datalist id="owners"><option>${pos.self}<option>Onboarding lead<option>Scott<option>Amber<option>Emily<option>Amy</datalist>
     ${master?field('dueText','Due, in words',s.dueText,'text','required'):field('due','Due date',s.due,'date')}
     ${master?`<label class="wide">Count the due date from<select name="anchor">${anchors.map(([k,t])=>`<option value="${esc(k)}" ${k===(m[1]||'')?'selected':''}>${esc(t)}</option>`).join('')}</select></label>
       <label>How many<input name="count" type="number" min="0" max="365" value="${Math.abs(n)}"></label><label>Days<select name="unit">${[['+b','business days after'],['-b','business days before'],['+d','calendar days after'],['-d','calendar days before']].map(([k,t])=>`<option value="${k}" ${k===(m[2]?(m[2][0]+m[3]):'+b')?'selected':''}>${t}</option>`).join('')}</select></label>`
     :`<label class="wide">Note<textarea name="note" rows="3">${esc(s.note)}</textarea></label>`}
-    <label class="check wide"><input type="checkbox" name="gate" value="Yes" ${s.gate?'checked':''}>Must be closed before they lead a PMP or CAPM class</label></div>
+    ${isStaff(pos)?'':`<label class="check wide"><input type="checkbox" name="gate" value="Yes" ${s.gate?'checked':''}>Must be closed before they lead a PMP or CAPM class</label>`}</div>
     ${foot('Save',isNew?'':'<button type="button" class="btn danger" data-do="drop" data-id="'+esc(s.id)+'">Remove step</button>')}`,
     async v=>{ const {anchor,count,unit,stageNo,...o}=v; o.gate=o.gate||'';
       if(master) o.rule=anchor?`${anchor}${unit[0]}${Math.round(Number(count)||0)}${unit[1]}`:'';
       if(isNew){ const mates=list.filter(x=>x.no.split('.')[0]===stageNo), top=Math.max(...mates.map(x=>Number(x.no.split('.')[1])));
-        await saveSteps([{...s,...o,no:`${stageNo}.${top+1}`,stage:mates[0].stage,person:master?MASTER:p.id,personName:master?'Master checklist':p.name}]); openStages.add(mates[0].stage); }
+        await saveSteps([{...s,...o,no:`${stageNo}.${top+1}`,stage:mates[0].stage,person:master?pos.master:p.id,personName:master?`Master checklist, ${pos.name}`:p.name}]); openStages.add(mates[0].stage); }
       else { await store.patchStep(s.id,o); Object.assign(s,o); }
       toast('Saved'); });
 }
@@ -579,7 +687,8 @@ async function setStatus(id,status){
 
 /* ── events ────────────────────────────────────── */
 const ACTIONS={
-  home:()=>go('home'), master:()=>go('master'), new:newDialog, import:importDialog, details:detailsDialog, add:()=>stepDialog(null),
+  home:()=>go('home'), master:()=>go('master'), new:()=>newDialog(),
+  position:b=>go('master',b.dataset.id), masters:async b=>{ b.disabled=true; await addMasters(b); render(); toast('Master checklists added'); }, import:importDialog, details:detailsDialog, add:()=>stepDialog(null),
   open:b=>{ go('person',b.dataset.id); if(b.dataset.stage){ openStages=new Set([b.dataset.stage]); render(); document.querySelector('details[open]')?.scrollIntoView({block:'start'}); } },
   step:b=>stepDialog(steps.find(s=>s.id===b.dataset.id)), cancel:()=>$('dlg').close(), filter:b=>{ filter=b.dataset.id; render(); },
   drop:b=>{ const s=steps.find(x=>x.id===b.dataset.id); confirmDialog(`Remove step ${esc(s.no)}?`,view.page==='master'?'New checklists will no longer include it. Checklists already started keep it.':'To keep a record of the step, cancel and mark it Does not apply instead.','Remove step',async()=>{ await store.removeSteps([s.id]); steps=steps.filter(x=>x!==s); toast('Step removed'); }); },
@@ -599,12 +708,13 @@ function openLinked(){ const id=/^#checklist-(\d+)$/.exec(location.hash)?.[1]; i
 
 /* ── starting up ───────────────────────────────── */
 const message=(title,text,button='')=>{ $('app').innerHTML=`<section class="sign"><h1>${title}</h1><p>${text}</p>${button}</section>`; };
+const addMasters=async button=>{ const l=missingMasters().flatMap(masterSteps); if(l.length) await saveSteps(l,button); };
 async function runSetup(){
   sessionStorage.setItem('onboardingSetup','1');
-  message('Setting up','Creating two SharePoint lists and saving the master checklist. This takes about a minute.');
+  message('Setting up','Creating two SharePoint lists and saving the master checklists. This takes about two minutes.');
   try {
     await store.findLists(); await store.createLists(); await refreshQuiet();
-    if(!steps.some(s=>s.person===MASTER)) await saveSteps(templateSteps().map(s=>({...s,person:MASTER,personName:'Master checklist'})));
+    await addMasters();
     sessionStorage.removeItem('onboardingSetup'); $('refresh').hidden=false; go('home'); toast('Setup is finished');
   } catch(e){ sessionStorage.removeItem('onboardingSetup');
     message('Setup did not finish',`Microsoft said: ${esc(e.message)}`,'<button class="btn main" data-do="setup">Try again</button>'); }
@@ -614,7 +724,7 @@ async function boot(){
   try {
     if(DEMO){
       store=new DemoStore(); $('demo').hidden=false; $('hub-link').removeAttribute('href');
-      const who=[['Scott Johnson','scottj@psipm.com','Scott or Amber, who track everyone'],['Jordan Avery','jordana@example.com','Jordan, a new instructor'],['Emily','emily@example.com','Emily, who owns a few steps']];
+      const who=[['Scott Johnson','scottj@psipm.com','Scott or Amber, who track everyone'],['Jordan Avery','jordana@example.com','Jordan, a new instructor'],['Riley Chen','rileyc@example.com','Riley, a new Administrative Manager'],['Casey Brooks','caseyb@example.com','Casey, a new Social Media Manager'],['Emily','emily@example.com','Emily, who owns a few steps']];
       $('demo-who').innerHTML=who.map((w,i)=>`<option value="${i}">${w[2]}</option>`).join('');
       const set=i=>{ me={name:who[i][0],email:who[i][1]}; $('me').textContent=me.name; };
       $('demo-who').onchange=e=>{ set(e.target.value); go('home'); }; set(0);
@@ -622,17 +732,17 @@ async function boot(){
     }
     if(!store) store=new SharePointStore();
     let returned=null; me=await store.start().catch(e=>{ returned=e; return store.user(); });
-    if(!me) return message('Instructor onboarding','Sign in with your PSIPM Microsoft account.','<button class="btn main" data-do="signin">Sign in with Microsoft</button>');
+    if(!me) return message('Onboarding','Sign in with your PSIPM Microsoft account.','<button class="btn main" data-do="signin">Sign in with Microsoft</button>');
     $('me').textContent=me.name;
     const pending=sessionStorage.getItem('onboardingSetup');
     if(returned&&pending){ sessionStorage.removeItem('onboardingSetup'); return message('Setup did not finish',`Microsoft said: ${esc(returned.message)}`,'<button class="btn main" data-do="setup">Try again</button>'); }
     if(!await store.findLists()||pending){
       if(!isManager()) return message('Not ready yet','Onboarding has not been set up. Ask Scott to finish it.');
       if(pending) return await runSetup();
-      return message('Set up onboarding','This creates two lists on the PSI PM SharePoint, Onboarding Instructors and Onboarding Steps, and saves the master checklist in them. Microsoft may ask you to approve one permission, to manage lists.','<button class="btn main" data-do="setup">Set up now</button>');
+      return message('Set up onboarding','This creates two lists on the PSI PM SharePoint, Onboarding Instructors and Onboarding Steps, and saves the master checklists in them. Microsoft may ask you to approve one permission, to manage lists.','<button class="btn main" data-do="setup">Set up now</button>');
     }
     $('refresh').hidden=false; await refresh(); openLinked();
-    if(isManager()&&!steps.some(s=>s.person===MASTER)) message('Finish setup','The lists exist, but the master checklist is missing.','<button class="btn main" data-do="setup">Finish setup</button>');
+    if(isManager()&&!steps.some(s=>s.person===POSITIONS[0].master)) message('Finish setup','The lists exist, but the master checklist is missing.','<button class="btn main" data-do="setup">Finish setup</button>');
   } catch(e){ console.error(e); message('Could not load onboarding',esc(e.message),'<button class="btn main" data-do="retry">Try again</button>'); }
 }
 boot();

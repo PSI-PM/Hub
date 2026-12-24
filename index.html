@@ -422,6 +422,41 @@ button { cursor:pointer; font-family:inherit; }
 .svy-filters { display:grid; grid-template-columns:repeat(4,1fr); gap:10px 14px; margin-bottom:14px; }
 .svy-filters .stu-field, .svy-filters select { min-width:0; max-width:100%; }
 .svy-stats { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:6px; }
+.kpi-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin:16px 0 14px; }
+.kpi { --c:#22d3ee; --glow:34,211,238; display:flex; flex-direction:column; align-items:center; text-align:center; min-width:0; padding:18px 16px 16px;
+  background:linear-gradient(180deg,rgba(var(--glow),0.10),rgba(3,9,20,0.55) 55%); border:1.5px solid rgba(var(--glow),0.75); border-radius:14px;
+  box-shadow:0 0 18px rgba(var(--glow),0.22), inset 0 0 22px rgba(var(--glow),0.06); }
+.kpi.surveys { --c:#ff9d42; --glow:255,140,40; }
+.kpi.sales { --c:#c58bff; --glow:176,96,255; }
+.kpi .k { display:inline-flex; align-items:center; gap:8px; padding:6px 16px; border:1px solid rgba(var(--glow),0.5); border-radius:9px; background:rgba(var(--glow),0.08);
+  font-size:14px; font-weight:600; letter-spacing:0.05em; text-transform:uppercase; color:var(--c); }
+.kpi .k svg { width:17px; height:17px; flex:none; }
+.kpi-dial { position:relative; width:100%; max-width:250px; margin-top:16px; }
+.kpi-dial svg { display:block; width:100%; overflow:visible; }
+.kpi-dial .track { stroke:rgba(var(--glow),0.16); }
+.kpi-dial .fill { stroke:var(--c); filter:drop-shadow(0 0 5px rgba(var(--glow),0.75)); }
+.kpi-dial .v { position:absolute; left:0; right:0; bottom:0; }
+.kpi .v { font-size:36px; font-weight:600; line-height:1.1; color:var(--c); font-variant-numeric:tabular-nums; }
+.kpi .v.under { margin-top:8px; }
+.kpi-face { display:block; width:100px; height:100px; margin-top:16px; color:var(--c); filter:drop-shadow(0 0 7px rgba(var(--glow),0.6)); }
+.kpi-crowd { width:100%; max-width:270px; min-height:100px; margin-top:16px; display:flex; align-items:center; }
+.kpi-crowd svg { display:block; width:100%; overflow:visible; }
+.kpi-crowd .off { fill:rgba(var(--glow),0.2); }
+.kpi-crowd .on { fill:var(--c); filter:drop-shadow(0 0 2.5px rgba(var(--glow),0.7)); }
+.kpi .v.alone { font-size:46px; margin-top:26px; }
+.kpi .sub { font-size:14px; color:var(--gray-700); margin-top:6px; }
+.kpi-badge { display:inline-flex; align-items:center; gap:8px; margin-top:14px; padding:7px 18px; border-radius:9px; border:1.5px solid; font-size:16px; font-weight:600; letter-spacing:0.04em; text-transform:uppercase; }
+.kpi-badge svg { width:19px; height:19px; flex:none; }
+.kpi-badge.good { color:#6ee75a; border-color:rgba(90,225,70,0.7); background:rgba(70,210,50,0.12); box-shadow:0 0 14px rgba(80,220,60,0.25); }
+.kpi-badge.warn { color:#ffc845; border-color:rgba(255,195,50,0.65); background:rgba(255,190,40,0.10); }
+.kpi-badge.calm { color:var(--gray-700); border-color:rgba(0,140,255,0.35); background:rgba(0,140,255,0.08); }
+.kpi-facts { display:flex; flex-wrap:wrap; gap:8px; width:100%; margin-top:auto; padding-top:16px; }
+/* three to a row, or two when there are four */
+.kpi-facts div { flex:1 1 28%; min-width:0; padding:9px 6px; border:1px solid rgba(var(--glow),0.22); border-radius:9px; background:rgba(0,0,0,0.22); font-size:12.5px; line-height:1.3; color:var(--gray-400); }
+.kpi-facts.four div, .sales .kpi-facts div { flex-basis:40%; }
+.kpi-facts b { display:block; font-size:19px; font-weight:600; color:var(--gray-900); font-variant-numeric:tabular-nums; }
+.kpi p { font-size:13px; color:var(--gray-400); line-height:1.5; margin-top:12px; }
+@media (max-width:900px){ .kpi-grid { grid-template-columns:1fr; } }
 .svy-h { font-size:15px; margin:22px 0 4px; }
 .svy-note { font-size:12px; color:var(--gray-400); line-height:1.5; margin-bottom:10px; }
 .svy-legend { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:12px; color:var(--gray-400); margin-bottom:10px; }
@@ -1108,12 +1143,17 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
 
       <div class="hero-card" style="margin-bottom:18px;">
         <h1 style="font-size:22px;">Leadership</h1>
-        <p style="margin-top:4px;">Executive view for Roy, Amber, and Scott — built out section by section, same as the Operations Center was.</p>
+        <p style="margin-top:4px;">Executive view for Roy, Amber, Scott, and Emily — built out section by section, same as the Operations Center was.</p>
       </div>
 
       <!-- LEADERSHIP SECTIONS -->
+      <div class="card" id="kpi-card" style="margin-bottom:18px;">
+        <h2>Year at a glance</h2>
+        <div id="kpi-results"></div>
+      </div>
+
       <div class="card" id="onboarding-tracking-card" style="margin-bottom:18px;display:none;">
-        <h2>Instructor onboarding <span class="badge">Scott and Amber only</span></h2>
+        <h2>Onboarding <span class="badge">Scott, Amber and Emily only</span></h2>
         <div class="table-wrap" id="onboarding-tracking"></div>
         <a class="view-link" href="onboarding.html" target="_blank" rel="noopener">Open onboarding &rarr;</a>
       </div>
@@ -1168,6 +1208,9 @@ const CONFIG = {
   surveyDriveId: 'b!7rbl58BYSk-Ysy4Fm79x9wryHl5AhsxIkWOY8z9PABjhn2xJwE6mTJqsuDePlwGK',
   surveyFlowFileId: '01SMLYWE2ZOBUDFLJGMRGKC6LRQYVPPYKI',   // Hub Survey Responses.xlsx
   surveyFormsFileId: '01SMLYWE7J5YAKF2UILVCZNAAH2XLY5XYE',  // PSI Project Management Survey.xlsx
+  // Client price list in Scott's OneDrive. Sales show only to people it is
+  // shared with. See YEAR AT A GLANCE below.
+  classPricesFileId: '01SMLYWE2V6ZRFKDODHBDKM6YEQET7W7OR',  // Hub Class Prices.xlsx
   // 'Instructor Information' library. The workbook at its top lists who shows
   // under Instructor resumes and LinkedIn. See INSTRUCTOR PROFILES below.
   instructorInfoDriveId: 'b!VrPMNbV7O0ig73B_8cQxVIdDFXYQo7BKvvt5k9ECqVGlmrHRC6WsRKXluUUvnhFX',
@@ -1182,6 +1225,7 @@ const OPS_CENTER_ALLOWLIST = [
   'scottj@psipm.com',
   'amberj@psipm.com',
   'roym@psipm.com',
+  'emilym@psipm.com',
 ];
 
 function hasOpsCenterAccess(){
@@ -1194,6 +1238,7 @@ const LEADERSHIP_ALLOWLIST = [
   'roym@psipm.com',
   'amberj@psipm.com',
   'scottj@psipm.com',
+  'emilym@psipm.com',
 ];
 
 function hasLeadershipAccess(){
@@ -1534,7 +1579,7 @@ function enterApp(){
   loadDashboardData();
 }
 
-// Same people as the Operations Center: Wanda, Scott, Amber and Roy.
+// Same people as the Operations Center: Wanda, Scott, Amber, Roy and Emily.
 function seesAllClasses(){ return hasOpsCenterAccess(); }
 function onHomeForMe(course){
   return seesAllClasses() || isMyClass(course.fields, state.user.name || state.user.username || '');
@@ -1982,6 +2027,7 @@ function switchTab(tabName){
   document.getElementById(`tab-${tabName}`).classList.add('active');
   if (tabName === 'leadership') {
     renderOnboardingTracking();
+    loadKpis();
     loadSurveyResults();
     loadInstructorProfiles();
   }
@@ -2766,11 +2812,15 @@ document.addEventListener('click', (e) => {
   }
 });
 
-// ── INSTRUCTOR ONBOARDING ───────────────────────
+// ── ONBOARDING ───────────────────────
 // Reads the two SharePoint lists that onboarding.html creates and updates.
-// Tracking shows on the Leadership tab for these two people only. Keep this
-// in step with MANAGERS in onboarding.html.
+// Tracking shows on the Leadership tab for the trackers and the viewers only.
+// Trackers can change any checklist; viewers can only look. Keep these in step
+// with MANAGERS and VIEWERS in onboarding.html.
 const ONBOARDING_TRACKERS = ['scottj@psipm.com', 'amberj@psipm.com'];
+const ONBOARDING_VIEWERS = ['emilym@psipm.com'];
+// Staff have their position saved in the Courses column. Everyone else teaches.
+const STAFF_POSITIONS = ['Administrative Manager', 'Social Media Manager'];
 
 async function fetchOnboarding(){
   const base = `/sites/${CONFIG.siteHostname},${CONFIG.siteId}/lists`;
@@ -2799,7 +2849,7 @@ function onboardingCell(tr, text, cls){
   return td;
 }
 async function renderOnboardingTracking(){
-  const allowed = ONBOARDING_TRACKERS.includes((state.user?.username || '').trim().toLowerCase());
+  const allowed = [...ONBOARDING_TRACKERS, ...ONBOARDING_VIEWERS].includes((state.user?.username || '').trim().toLowerCase());
   document.getElementById('onboarding-tracking-card').style.display = allowed ? '' : 'none';
   if (!allowed) return;
   const box = document.getElementById('onboarding-tracking');
@@ -2811,11 +2861,12 @@ async function renderOnboardingTracking(){
     if (!list.length) return say('No one is being onboarded right now.');
     const table = document.createElement('table');
     table.className = 'data-table';
-    table.innerHTML = '<thead><tr><th>Instructor</th><th>Steps closed</th><th>Overdue</th><th>Next step</th></tr></thead><tbody></tbody>';
+    table.innerHTML = '<thead><tr><th>Name</th><th>Position</th><th>Steps closed</th><th>Overdue</th><th>Next step</th></tr></thead><tbody></tbody>';
     list.forEach(o => {
       const tr = table.tBodies[0].insertRow(), a = document.createElement('a'), next = o.open[0];
       a.href = `onboarding.html#checklist-${o.id}`; a.target = '_blank'; a.rel = 'noopener'; a.textContent = o.fields.Title || '';
       onboardingCell(tr, '', 'course').appendChild(a);
+      onboardingCell(tr, STAFF_POSITIONS.includes(o.fields.Courses) ? o.fields.Courses : 'Instructor');
       onboardingCell(tr, `${o.total - o.open.length} of ${o.total}`);
       onboardingCell(tr, o.late ? String(o.late) : 'None').style.color = o.late ? 'var(--red)' : '';
       const due = next && next.DueDate ? `, due ${formatDateShort(new Date(next.DueDate.slice(0,10) + 'T12:00:00'))}` : '';
@@ -2836,7 +2887,7 @@ async function renderMyOnboarding(){
     const mine = list.find(isMine);
     const tasks = list.flatMap(o => o.open.filter(f => {
       const owner = (f.StepOwner || '').toLowerCase();
-      return (isMine(o) && /\binstructor\b/.test(owner)) || (first && owner.split(/[^a-z]+/).includes(first)) ||
+      return (isMine(o) && /\b(instructor|team member)\b/.test(owner)) || (first && owner.split(/[^a-z]+/).includes(first)) ||
         (/\bonboarding lead\b/.test(owner) && (o.fields.OnboardingLead || '').trim().toLowerCase() === name.trim().toLowerCase());
     }).map(f => ({ f, o }))).sort((a,b) => (a.f.DueDate || '9').localeCompare(b.f.DueDate || '9'));
     const show = !!(tasks.length || (mine && mine.open.length));
@@ -2880,6 +2931,7 @@ document.addEventListener('visibilitychange', () => {
   renderMyOnboarding();
   if (document.getElementById('tab-leadership').classList.contains('active')) {
     renderOnboardingTracking();
+    loadKpis();
     loadSurveyResults();
     loadInstructorProfiles();
   }
@@ -3002,13 +3054,14 @@ async function loadSurveyResults(){
     survey.stamp = read.length === lists.length ? stamp : null; // look again next time if one failed
     renderSurvey();
   } catch(e){
+    survey.failed = !survey.rows.length;
     console.error('Survey load failed:', e);
     if (survey.rows.length) return showToast("Couldn't refresh survey results. Showing the last ones loaded.", 'error');
     const m = String(e.message);
     if (/accessDenied|itemNotFound/i.test(m)) say("You don't have access to the survey workbooks, or they were moved. Ask Scott to share them with you.");
     else if (m === 'SURVEY_COLUMNS') say("The survey workbook's columns changed, so the Hub can't read it.");
     else say("Couldn't load survey results.", svyEl('button', { className:'srch-btn', textContent:'Try again', onclick:loadSurveyResults }));
-  } finally { survey.loading = false; }
+  } finally { survey.loading = false; renderKpis(); }
 }
 
 function surveyFiltered(){
@@ -3180,6 +3233,245 @@ function renderSurvey(){
   box.replaceChildren(...parts);
 }
 
+// ── YEAR AT A GLANCE ────────────────────────────
+// Surveys, enrollments and sales for one calendar year. A class counts in the
+// year it starts. Sales is an estimate of tuition invoiced: each student times
+// the price for their client and course, from a private workbook in Scott's
+// OneDrive. Never put prices or sales figures in this file: the code is public.
+const kpi = { year:new Date().getFullYear(), students:'loading', prices:null, goals:[], priceState:'loading', priceUrl:'', stamp:null, loading:false };
+const usd = n => n.toLocaleString('en-US', { style:'currency', currency:'USD', maximumFractionDigits:0 });
+
+function kpiCourse(text){
+  const t = String(text || '').trim();
+  if (/ggm\s*423/i.test(t)) return 'PPM';
+  const rule = lmsRuleFor(t);
+  if (rule) return { 'PMI-CPMAI':'CPMAI', 'Introduction to Project Management':'IPM' }[rule.label] || rule.label;
+  if (/advanced/i.test(t)) return 'PMP';
+  if (/fundamentals/i.test(t)) return 'CAPM';
+  return t;
+}
+// Words of four letters or fewer must match a whole word, so 'PTC' never
+// matches inside a longer name. Longer ones ignore spaces: 'SCWorks', 'SC Works'.
+function kpiClientMatches(client, words){
+  const plain = client.toLowerCase(), tight = plain.replace(/[^a-z0-9]/g, '');
+  return words.some(w => {
+    const x = w.replace(/[^a-z0-9]/g, '');
+    return x && (x.length <= 4 ? plain.split(/[^a-z0-9]+/).includes(x) : tight.includes(x));
+  });
+}
+function parsePrices(sheetRows){
+  const head = (sheetRows[0] || []).map(h => String(h ?? '').trim().toLowerCase());
+  const at = ['client','client name contains','course','price','charged per','from','to'].map(h => head.indexOf(h));
+  if (at.includes(-1)) throw new Error('PRICE_COLUMNS');
+  const day = v => { const iso = lmsToISO(v); return iso ? parseDateOnly(iso) : null; };
+  return sheetRows.slice(1).map(r => {
+    const [label, words, course, price, per, from, to] = at.map(i => r[i] ?? '');
+    const amount = typeof price === 'number' ? price : parseFloat(String(price).replace(/[$,\s]/g, ''));
+    return { label:String(label).trim(), words:String(words || label).toLowerCase().split(';').map(w => w.trim()).filter(Boolean),
+      course:kpiCourse(course), amount, perClass:/class/i.test(per), from:day(from), to:day(to) };
+  }).filter(p => p.label && p.course && !isNaN(p.amount));
+}
+// The Goals sheet of the same workbook: Year, KPI, Goal.
+function parseGoals(sheet){
+  if (!sheet) return [];
+  return XLSX.utils.sheet_to_json(sheet, { header:1, raw:true }).slice(1)
+    .map(r => ({ year:Number(r[0]), kpi:String(r[1] ?? '').trim().toLowerCase(), goal:typeof r[2] === 'number' ? r[2] : parseFloat(String(r[2] ?? '').replace(/[$,\s]/g, '')) }))
+    .filter(g => g.year && g.goal > 0);
+}
+// Where a KPI stands against its goal for the chosen year. A yearly total is on
+// track when it has reached what an even pace through the year would be today.
+function kpiGoal(name, value, show, isTotal){
+  const goal = (kpi.goals.find(g => g.year === kpi.year && g.kpi === name) || {}).goal;
+  if (!goal) return null;
+  const now = new Date(), from = new Date(kpi.year, 0, 1), to = new Date(kpi.year + 1, 0, 1);
+  const part = Math.min(1, Math.max(0, (now - from) / (to - from)));
+  const out = { target:goal, goal:show(goal), share:value == null ? 0 : value / goal };
+  if (value == null) return out;
+  if (isTotal ? value >= goal : Number(show(value)) >= goal) return { ...out, badge:['good', 'Goal met'] };
+  if (!isTotal || part === 1) return { ...out, badge:['warn', 'Below goal'] };
+  if (part <= 0.02) return { ...out, badge:['calm', part ? 'Year just started' : 'Not started yet'] };
+  const pace = Math.round(goal * part);
+  return { ...out, pace:show(pace), badge:value >= pace ? ['good', 'On track'] : ['warn', 'Behind pace'] };
+}
+const KPI_ICONS = {
+  surveys:'<path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1L3.2 9.4l6.1-.8z"/>',
+  students:'<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.5V16c3 3 9 3 12 0v-4.5M22 9v6"/>',
+  sales:'<path d="M12 2v20M17 6.5C16 5 14 4.5 12 4.5c-3 0-5 1.3-5 3.6 0 5.2 10 2.4 10 7.7 0 2.4-2.2 3.7-5 3.7-2.3 0-4.300-.8-5.3-2.5"/>',
+  good:'<circle cx="12" cy="12" r="9.5"/><path d="M7.5 12.5l3 3 6-6.5"/>',
+  warn:'<path d="M12 3.5L22 20.5H2z"/><path d="M12 10v5M12 17.6v.2"/>',
+  calm:'<circle cx="12" cy="12" r="9.5"/><path d="M12 6.5V12l3.5 2.5"/>'
+};
+function kpiIcon(name){
+  const t = document.createElement('template');
+  t.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${KPI_ICONS[name]}</svg>`;
+  return t.content.firstChild;
+}
+// Half-circle dial, filled to share (0 to 1), with the number inside it.
+function kpiDial(share, value){
+  const dial = svyEl('div', { className:'kpi-dial' }), p = Math.min(100, Math.max(0, 100 * share)), arc = 'd="M14 104 A96 96 0 0 1 206 104" pathLength="100" fill="none" stroke-width="16" stroke-linecap="round"';
+  dial.innerHTML = `<svg viewBox="0 0 220 114" aria-hidden="true"><path class="track" ${arc}/>${p > 0 ? `<path class="fill" ${arc} stroke-dasharray="${p} 200"/>` : ''}</svg>`;
+  dial.append(value);
+  return dial;
+}
+// A face for the average rating out of 5: a frown under 3, flat at 3, a wider
+// smile as it climbs, and an open grin from 4.5.
+function kpiFace(rating){
+  const t = document.createElement('template'), bend = Math.max(-1, Math.min(1, (rating - 3) / 2)), y = 64 - 5 * bend;
+  const mouth = rating >= 4.5 ? '<path d="M27 56h46c0 15-10 25-23 25S27 71 27 56z" fill="currentColor"/>'
+    : `<path d="M30 ${y} Q50 ${y + 26 * bend} 70 ${y}"/>`;
+  const eyes = rating >= 4.5 ? '<path d="M27 42q7-10 14 0M59 42q7-10 14 0"/>' : '<path d="M35 36v5M65 36v5" stroke-width="8"/>';
+  t.innerHTML = `<svg class="kpi-face" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="50" cy="50" r="45" fill="currentColor" fill-opacity="0.12"/>${eyes}${mouth}</svg>`;
+  return t.content.firstChild;
+}
+// Rows of ten graduates. Each stands for `each` students, and they light up to the number enrolled; the unlit ones are what is left to reach the goal.
+const kpiCrowdSize = most => [10, 20, 50, 100, 200, 500, 1000].find(x => most / x <= 40) || Math.ceil(most / 40);
+function kpiCrowd(value, goal){
+  const each = kpiCrowdSize(Math.max(value, goal)), count = Math.max(1, Math.ceil(Math.max(value, goal) / each)), rows = Math.ceil(count / 10);
+  const inset = 1.5 + (rows === 1 ? (10 - count) * 12.5 : 0); // a single short row sits in the middle
+  const body = '<path d="M11 1L21 5.5 11 10 1 5.5z"/><path d="M6 9.2v2.3a5 5 0 0 0 10 0V9.2l-5 2.3z"/><path d="M3 27c0-6 3.5-9 8-9s8 3 8 9z"/>';
+  const people = cls => Array.from({ length:count }, (_, i) => `<g transform="translate(${(i % 10) * 25 + inset} ${Math.floor(i / 10) * 32})">${body}</g>`).join('').replace(/^/, `<g class="${cls}">`) + '</g>';
+  // Whole rows, then the part of the last row that is reached.
+  const lit = value / each, full = Math.floor(lit / 10), rest = lit - full * 10, x = Math.floor(rest) * 25 + inset + (rest % 1) * 22;
+  const box = svyEl('div', { className:'kpi-crowd' });
+  box.innerHTML = `<svg viewBox="0 0 250 ${rows * 32 - 4}" aria-hidden="true"><clipPath id="kpi-lit-${value}-${goal}"><rect x="0" y="-4" width="250" height="${full * 32 + 2}"/><rect x="0" y="${full * 32 - 2}" width="${rest ? x : 0}" height="32"/></clipPath>${people('off')}<g clip-path="url(#kpi-lit-${value}-${goal})">${people('on')}</g></svg>`;
+  return box;
+}
+// One KPI card. facts: [number, label] pairs; an empty number is left out.
+function kpiTile(key, title, value, { goal = null, sub = '', share = null, art = null, facts = [], notes = [] } = {}){
+  const fill = art ? null : share ?? (goal ? goal.share : null), v = svyEl('div', { className:'v', textContent:value });
+  if (art) v.classList.add('under');
+  else if (fill == null) v.classList.add('alone');
+  const shown = facts.filter(f => f && f[0] != null && f[0] !== '');
+  return svyEl('div', { className:`kpi ${key}` }, svyEl('div', { className:'k' }, kpiIcon(key), title),
+    art, fill == null ? v : kpiDial(fill, v), sub ? svyEl('div', { className:'sub', textContent:sub }) : null,
+    goal && goal.badge ? svyEl('div', { className:`kpi-badge ${goal.badge[0]}` }, kpiIcon(goal.badge[0]), goal.badge[1]) : null,
+    ...notes.filter(Boolean).map(textContent => svyEl('p', { textContent })),
+    shown.length ? svyEl('div', { className:'kpi-facts' + (shown.length === 4 ? ' four' : '') }, ...shown.map(([b, t]) => svyEl('div', {}, svyEl('b', { textContent:b }), t))) : null);
+}
+async function loadKpis(){
+  renderKpis();
+  if (!hasLeadershipAccess() || kpi.loading) return;
+  kpi.loading = true;
+  try {
+    const item = await graphGet(`/drives/${CONFIG.surveyDriveId}/items/${CONFIG.classPricesFileId}`);
+    if (kpi.prices && item.lastModifiedDateTime === kpi.stamp) return;
+    const res = await fetch(item['@microsoft.graph.downloadUrl']);
+    if (!res.ok) throw new Error('Download failed: ' + res.status);
+    const wb = XLSX.read(await res.arrayBuffer(), { type:'array' });
+    kpi.prices = parsePrices(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header:1, raw:true }));
+    kpi.goals = parseGoals(wb.Sheets[wb.SheetNames.find(s => /^goals$/i.test(s.trim()))]);
+    kpi.stamp = item.lastModifiedDateTime;
+    kpi.priceUrl = item.webUrl;
+    kpi.priceState = 'ready';
+  } catch(e){
+    console.error('Class prices load failed:', e);
+    kpi.prices = kpi.stamp = null;
+    kpi.goals = [];
+    kpi.priceState = /accessDenied|itemNotFound/i.test(e.message) ? 'noaccess' : e.message === 'PRICE_COLUMNS' ? 'columns' : 'failed';
+  } finally { kpi.loading = false; renderKpis(); }
+}
+
+// One entry per student per class. Withdrawn students and cancelled classes are
+// left out, the same rule as the invoicing roster.
+function kpiEnrollments(){
+  const map = _studentFieldMap || {}, typeKey = resolveCourseTypeKey(), seen = new Set(), out = [];
+  const own = (f, key) => key ? String(cellText(f[key])).trim() : '';
+  state.students.forEach(s => {
+    const f = s.fields || {};
+    if (isWithdrawnStudent(f)) return;
+    const person = (own(f, map.email) || own(f, 'Title') || String(s.id)).toLowerCase();
+    const ownStart = map.start ? parseDateOnly(own(f, map.start)) : null;
+    const ownType = own(f, 'CourseType') || own(f, typeKey), ownClient = own(f, map.client);
+    const add = (code, start, type, client) => {
+      const key = `${person}|${code.toLowerCase() || (start ? +start : s.id)}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({ person, code:code.toLowerCase(), start, course:kpiCourse(type) || 'Course not set', client:client || 'No client' });
+    };
+    const courses = coursesForStudent(s);
+    if (!courses.length) return add(own(f, 'LegacyCourseCode') || String(fieldVal(f, 'Course')), ownStart, ownType, ownClient);
+    courses.filter(c => !/cancel/i.test(fieldVal(c.fields, 'Status'))).forEach(c => add(String(c.fields.Title || c.id).trim(),
+      c.fields.StartDate ? parseDateOnly(c.fields.StartDate) : ownStart, fieldVal(c.fields, 'CourseType') || ownType, ownClient || fieldVal(c.fields, 'Partner')));
+  });
+  return out;
+}
+function kpiSales(list){
+  const clients = new Map(), missing = new Map(), billed = new Set();
+  let total = 0;
+  list.forEach(e => {
+    const p = (kpi.prices || []).find(p => p.course === e.course && kpiClientMatches(e.client, p.words)
+      && (!p.from || e.start >= p.from) && (!p.to || e.start <= p.to));
+    const label = p ? p.label : ((kpi.prices || []).find(x => kpiClientMatches(e.client, x.words)) || {}).label || e.client;
+    let amount = p ? p.amount : 0;
+    if (p && p.perClass) {
+      const k = `${p.label}|${e.code || +e.start}`;
+      if (billed.has(k)) amount = 0;
+      billed.add(k);
+    }
+    if (!p) { const k = `${label}, ${e.course}`; missing.set(k, (missing.get(k) || 0) + 1); }
+    const row = clients.get(label) || { label, count:0, sales:0, unpriced:0 };
+    row.count++; row.sales += amount; if (!p) row.unpriced++;
+    clients.set(label, row);
+    total += amount;
+  });
+  return { total, missing:[...missing], clients:[...clients.values()].sort((a,b) => b.sales - a.sales || b.count - a.count) };
+}
+
+function renderKpis(){
+  const box = document.getElementById('kpi-results');
+  if (!box || !hasLeadershipAccess()) return;
+  const thisYear = new Date().getFullYear(), today = todayDateOnly();
+  const all = kpi.students === 'ready' ? kpiEnrollments() : [];
+  const years = [...new Set([thisYear, kpi.year, ...all.filter(e => e.start).map(e => e.start.getFullYear()), ...survey.rows.map(r => r.date.getFullYear())])]
+    .filter(y => y > 2000 && y <= thisYear + 1).sort((a,b) => b - a);
+  const inYear = all.filter(e => e.start && e.start.getFullYear() === kpi.year);
+  const list = inYear.filter(e => e.start <= today), ahead = inYear.length - list.length;
+  const people = new Set(list.map(e => e.person)).size; // each student once, however many classes they took
+  const undated = all.filter(e => !e.start).length;
+  const n = (x, one, many = one + 's') => `${x.toLocaleString('en-US')} ${x === 1 ? one : many}`;
+  const rs = survey.rows.filter(r => r.date.getFullYear() === kpi.year);
+  const pct = i => { const v = rs.map(r => r.scores[i]).filter(x => x != null); return v.length ? `${Math.round(100 * v.filter(x => x >= 4).length / v.length)}%` : '–'; };
+  const num = x => x.toLocaleString('en-US'), ofGoal = g => g ? `${Math.floor(100 * g.share)}% of the ${kpi.year} goal` : `in ${kpi.year}`;
+  const rating = rs.length ? svyOverall(rs) : null, rateGoal = kpiGoal('survey rating', rating, svyFmt, false);
+  const surveys = rs.length ? kpiTile('surveys', 'Surveys', svyFmt(rating), { goal:rateGoal, art:kpiFace(rating), sub:'average rating out of 5',
+      facts:[rateGoal && [rateGoal.goal, 'goal'], [num(rs.length), rs.length === 1 ? 'response' : 'responses'], [pct(5), 'satisfied overall'], [pct(6), 'would recommend']] })
+    : kpiTile('surveys', 'Surveys', '–', { notes:[survey.failed ? "Couldn't load survey results." : survey.rows.length || survey.stamp ? `No responses in ${kpi.year} yet.` : 'Loading…'], facts:[rateGoal && [rateGoal.goal, 'goal']] });
+
+  const wait = kpi.students === 'failed' ? "Couldn't load the student list." : 'Loading…';
+  const headGoal = kpiGoal('students enrolled', people, num, true), classes = new Set(list.map(e => e.code || +e.start)).size;
+  const students = kpi.students !== 'ready' ? kpiTile('students', 'Students enrolled', '–', { notes:[wait] })
+    : kpiTile('students', 'Students enrolled', num(people), { goal:headGoal, art:kpiCrowd(people, headGoal ? headGoal.target : 0), sub:ofGoal(headGoal),
+      notes:[`Each figure is ${kpiCrowdSize(Math.max(people, headGoal ? headGoal.target : 0))} students.`],
+      facts:[headGoal && [headGoal.goal, 'goal'], headGoal && [headGoal.pace, 'even pace today'], [num(classes), classes === 1 ? 'class' : 'classes'],
+        list.length > people && [num(list.length), 'class enrollments'], ahead && [num(ahead), 'in upcoming classes']] });
+
+  const sales = kpiSales(list), left = sales.missing.reduce((a, m) => a + m[1], 0);
+  const why = { loading:'Loading…', noaccess:"The price list isn't shared with you, so sales can't be shown. Ask Scott to share Hub Class Prices.",
+    columns:"The price list's columns changed, so the Hub can't read it.", failed:"Couldn't load the price list." }[kpi.priceState];
+  const priced = kpi.priceState === 'ready' && kpi.students === 'ready' && !(list.length && left === list.length);
+  const moneyGoal = priced ? kpiGoal('sales', sales.total, usd, true) : null;
+  const money = kpi.priceState !== 'ready' || kpi.students !== 'ready' ? kpiTile('sales', 'Sales', '–', { notes:[why || wait] })
+    : !priced ? kpiTile('sales', 'Sales', '–', { notes:[`The price list has no prices that fit ${kpi.year}.`] })
+    : kpiTile('sales', 'Sales', usd(sales.total), { goal:moneyGoal, sub:ofGoal(moneyGoal), notes:['Estimated tuition invoiced.' + (left ? ` Leaves out ${n(left, 'student')} with no price.` : '')],
+      facts:[moneyGoal && [moneyGoal.goal, 'goal'], moneyGoal && [moneyGoal.pace, 'even pace today'], !left && people && [usd(sales.total / people), 'per student']] });
+
+  const parts = [svyEl('div', { style:'max-width:160px' }, svySelect('kpi-year', 'Year', years.map(y => [String(y), String(y)]), String(kpi.year), v => { kpi.year = Number(v); renderKpis(); })),
+    svyEl('div', { className:'kpi-grid' }, surveys, students, money)];
+  if (list.length) {
+    const open = !!box.querySelector('details')?.open;
+    parts.push(svyEl('details', { className:'svy-tablewrap', open }, svyEl('summary', { textContent:'Show by client' }),
+      svyTable([['Client'], ['Class enrollments',1], ...(priced ? [['Sales',1]] : [])],
+        sales.clients.map(c => [c.label, String(c.count), ...(priced ? [c.unpriced === c.count ? 'No price' : usd(c.sales)] : [])])),
+      priced && left ? svyEl('p', { className:'svy-note', style:'margin-top:10px', textContent:`No price on the list for: ${sales.missing.map(([k,c]) => `${k} (${c})`).join('; ')}.` }) : null,
+      svyEl('p', { className:'svy-note', style:'margin-top:10px', textContent:'Students enrolled counts each student once a year. This table counts them once for each class they took. Classes count in the year they start, and withdrawn students are left out.'
+        + (priced ? ' Sales is students times the price for their client and course. It leaves out exam fees and books, so it will not match QuickBooks exactly.' : '')
+        + (undated ? ` ${n(undated, 'student record')} with no class date ${undated === 1 ? 'is' : 'are'} not counted in any year.` : '')
+        + (_studentFieldMap?.status ? '' : ' The status column could not be read, so withdrawn students may be included.') })));
+  }
+  if (kpi.priceUrl && kpi.priceState === 'ready') parts.push(svyEl('a', { className:'view-link', href:kpi.priceUrl, target:'_blank', rel:'noopener', textContent:'Edit prices and goals →' }));
+  box.replaceChildren(...parts);
+}
+
 // ── INSTRUCTOR PROFILES ─────────────────────────
 // One card per row of the workbook in the Instructor Information library
 // (columns: Name, Role, LinkedIn, Folder, Resume file). With no resume file
@@ -3275,7 +3567,11 @@ async function loadDashboardData(){
     }
     populateSingleCourseDropdown();
     renderInvoicingClasses();
+    kpi.students = 'ready';
+    renderKpis();
   } catch(e){
+    kpi.students = 'failed';
+    renderKpis();
     console.error('Dashboard data load failed:', e);
     document.getElementById('classes-state').innerHTML =
       `<div class="error-state">Couldn't load classes: ${e.message}</div>`;
