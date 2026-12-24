@@ -668,6 +668,9 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
 .date-row .date { font-size:14px; color:var(--blue); font-weight:700; min-width:54px; flex-shrink:0; }
 .date-row .label { font-size:16px; color:var(--gray-400); }
 #important-dates-list .date-row .date { min-width:96px; }
+#important-dates-list .impd-more { margin-top:14px; background:none; border:none; padding:0; color:var(--blue); font-size:16px; font-weight:600; font-family:inherit; cursor:pointer; }
+.impd-many { margin:16px 0 12px; }
+.impd-many textarea { font-family:inherit; line-height:1.5; }
 .date-row .date-note { display:block; font-size:14px; color:var(--gray-500); line-height:1.4; }
 
 /* ── DOCS ── */
@@ -943,6 +946,11 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
             </div>
           </div>
           <button class="btn-submit-form" id="impd-post-btn" onclick="submitImportantDate()">Add date</button>
+          <div class="form-field impd-many">
+            <label for="impd-many">Or add several at once</label>
+            <textarea id="impd-many" rows="5" placeholder="One per line, for example:&#10;Mar 1, 2027 | Client survey due"></textarea>
+          </div>
+          <button class="btn-submit-form" id="impd-many-btn" onclick="submitManyDates()">Add all</button>
         </div>
         <div id="important-dates-list">
           <div class="skeleton-line" style="width:90%"></div>
@@ -2062,12 +2070,24 @@ function renderImportantDates(){
   rows = rows.concat(upcomingFederalHolidays());
   rows.sort((a,b) => (a.d?.getTime() ?? Infinity) - (b.d?.getTime() ?? Infinity));
 
-  listEl.innerHTML = rows.map(r => {
+  const shown = _allDatesShown ? rows : rows.slice(0, DATES_SHOWN);
+  const more = rows.length > DATES_SHOWN
+    ? `<button class="impd-more" onclick="toggleAllDates()">${_allDatesShown ? 'Show fewer dates' : `Show all ${rows.length} dates`}</button>`
+    : '';
+  listEl.innerHTML = shown.map(r => {
     const removeBtn = canEdit && r.id   // holidays are automatic, nothing to remove
       ? `<button class="ann-x" title="Remove date" onclick="removeImportantDate('${r.id}')">×</button>`
       : '';
     return importantDateRow(r, removeBtn);
-  }).join('');
+  }).join('') + more;
+}
+
+// The next few dates show at first; the rest open on request.
+const DATES_SHOWN = 10;
+let _allDatesShown = false;
+function toggleAllDates(){
+  _allDatesShown = !_allDatesShown;
+  renderImportantDates();
 }
 
 function renderImportantDatesFallback(){
@@ -2128,6 +2148,72 @@ async function submitImportantDate(){
   }
   showLoading(false);
   btn.disabled = false; btn.textContent = 'Add date';
+}
+
+// 'Feb 12, 2027', '2/12/2027' or '2027-02-12' to '2027-02-12'; null if it
+// isn't a real date with a year.
+function parseTypedDate(text){
+  const t = text.trim();
+  let y, m, d, x;
+  if ((x = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) [y, m, d] = [+x[1], +x[2], +x[3]];
+  else if ((x = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) [y, m, d] = [+x[3], +x[1], +x[2]];
+  else if ((x = t.match(/^([a-z]{3,9})\.? (\d{1,2}),? (\d{4})$/i))){
+    const i = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(x[1].slice(0, 3).toLowerCase());
+    [y, m, d] = [+x[3], i + 1, +x[2]];
+  } else return null;
+  const check = new Date(y, m - 1, d);
+  if (check.getFullYear() !== y || check.getMonth() !== m - 1 || check.getDate() !== d) return null;
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+// Adds every "date | label" line. Lines already on the list are skipped, and
+// lines that don't get added stay in the box, so pressing Add all again is safe.
+async function submitManyDates(){
+  const box = document.getElementById('impd-many');
+  const btn = document.getElementById('impd-many-btn');
+  const lines = box.value.split('\n').map(l => l.trim()).filter(Boolean);
+  if (!lines.length){ showToast('Paste at least one line first.', 'error'); return; }
+
+  const entries = [];
+  for (const line of lines){
+    const cut = line.indexOf('|');
+    const date = cut > 0 ? parseTypedDate(line.slice(0, cut)) : null;
+    const label = cut > 0 ? line.slice(cut + 1).trim() : '';
+    if (!date || !label){ showToast(`Nothing added. Check this line: ${line}`, 'error'); return; }
+    entries.push({ line, date, label });
+  }
+
+  btn.disabled = true; btn.textContent = 'Adding…'; showLoading(true);
+  let added = 0, skipped = 0, left = entries.map(e => e.line);
+  try {
+    const listId = await resolveImportantDatesListId();
+    if (!listId) throw new Error(`List “${CONFIG.importantDatesListName}” not found in SharePoint yet.`);
+    const cols = await resolveImportantDatesColumns(listId);
+    if (!cols.date) throw new Error('The dates list has no Date column.');
+    const base = `/sites/${CONFIG.siteHostname},${CONFIG.siteId}/lists/${listId}/items`;
+    const key = (date, label) => `${date}|${label.trim().toLowerCase()}`;
+    const have = new Set((await graphGetAll(`${base}?expand=fields`)).map(i => {
+      const d = parseDateOnly(cellText(i.fields?.[cols.date]));
+      return d ? key(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, cellText(i.fields?.Title)) : '';
+    }));
+    for (const e of entries){
+      if (have.has(key(e.date, e.label))) skipped++;
+      else {
+        await graphPost(base, { fields: { Title: e.label, [cols.date]: e.date } });
+        have.add(key(e.date, e.label));
+        added++;
+      }
+      left = left.slice(1);
+    }
+    showToast(`${added} date${added === 1 ? '' : 's'} added ✓${skipped ? ` (${skipped} already there)` : ''}`, 'success');
+    document.getElementById('impd-form').style.display = 'none';
+  } catch(e){
+    showToast(`${added} added, ${left.length} left in the box: ${e.message}`, 'error');
+  }
+  box.value = left.join('\n');
+  if (added) await loadImportantDates();
+  showLoading(false);
+  btn.disabled = false; btn.textContent = 'Add all';
 }
 
 async function removeImportantDate(itemId){
