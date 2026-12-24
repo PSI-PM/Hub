@@ -832,7 +832,7 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
       </div>
     </div>
 
-    <!-- ALL CLASSES — office staff only -->
+    <!-- ALL CLASSES — only for HOME_ALL_CLASSES -->
     <div class="card" id="all-classes-card" style="margin-bottom:18px;">
       <h2>All upcoming classes <span class="badge">Next 45 days</span></h2>
       <div class="table-wrap">
@@ -1593,7 +1593,7 @@ function enterApp(){
   }
 
   // Everyone sees the class totals, and people who teach also see their own
-  // classes. Only office staff see the full list and who teaches what.
+  // classes. Only HOME_ALL_CLASSES sees the full list and who teaches what.
   if (!seesAllClasses()) {
     document.getElementById('all-classes-card').style.display = 'none';
     document.getElementById('assignments-card').style.display = 'none';
@@ -1605,13 +1605,22 @@ function enterApp(){
   loadDashboardData();
 }
 
-// Same people as the Operations Center: Wanda, Scott, Amber, Roy and Emily.
-function seesAllClasses(){ return hasOpsCenterAccess(); }
+// Only these people see the full class list and instructor assignments on Home.
+// This is separate from Operations Center access.
+const HOME_ALL_CLASSES = ['scottj@psipm.com', 'amberj@psipm.com'];
+// Set someone's Home view here when their classes or job title don't settle it.
+const HOME_VIEW = {
+  'wandap@psipm.com': 'instructor', // teaches, and also works in operations
+  'emilym@psipm.com': 'staff',
+};
+function signedInEmail(){ return (state.user?.username || '').trim().toLowerCase(); }
+function seesAllClasses(){ return HOME_ALL_CLASSES.includes(signedInEmail()); }
 // Someone teaches if any class, past or present, lists them as an instructor,
 // or if the contact directory gives them an instructor role.
 function isInstructor(){
   const me = state.user.name || state.user.username || '';
-  const email = (state.user.username || '').trim().toLowerCase();
+  const email = signedInEmail();
+  if (HOME_VIEW[email]) return HOME_VIEW[email] === 'instructor';
   return CONTACTS.some(c => c.email.toLowerCase() === email && /instructor/i.test(c.role)) ||
     state.courses.some(c => isMyClass(c.fields, me));
 }
@@ -5674,7 +5683,7 @@ async function renderRecentDocuments(){
 
 function updateGreetingSummary(){
   const cutoff = daysFromNow(7);
-  // Instructors get their own week. Office staff and other staff get PSI's.
+  // Instructors get their own week. Staff and HOME_ALL_CLASSES get PSI's.
   const ownWeek = !seesAllClasses() && isInstructor();
   const me = state.user.name || state.user.username || '';
   const thisWeek = state.courses.filter(c => {
