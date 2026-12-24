@@ -487,12 +487,14 @@ button { cursor:pointer; font-family:inherit; }
 .cs-total b { font-size:36px; font-weight:600; line-height:1.1; color:var(--c); font-variant-numeric:tabular-nums; }
 .cs-total button { margin-left:auto; background:none; border:none; color:var(--blue); font-size:16px; font-weight:600; }
 .cs-cols { display:flex; gap:8px; margin-top:8px; overflow-x:auto; }
-.cs-cols button { flex:1 1 0; min-width:44px; max-width:160px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:180px; padding:0 2px 6px; border:none; border-radius:10px; background:none; color:var(--gray-400); font-size:14px; }
+.cs-cols button { flex:1 1 0; min-width:44px; max-width:160px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:215px; padding:0 2px 6px; border:none; border-radius:10px; background:none; color:var(--gray-400); font-size:14px; }
 .cs-cols button:not(:disabled):hover { background:rgba(var(--glow),0.12); }
 .cs-cols button:disabled { cursor:default; color:var(--gray-500); }
-.cs-cols i { display:block; width:72%; margin:5px 0 7px; border-radius:6px 6px 2px 2px; background:linear-gradient(180deg,var(--c),#7a45c8); box-shadow:0 0 9px rgba(var(--glow),0.4); }
-.cs-cols button:disabled i { height:2px; background:rgba(var(--glow),0.3); box-shadow:none; }
-.cs-cols.picked button[aria-pressed=false] i { opacity:0.35; box-shadow:none; }
+.cs-cols i { display:block; width:72%; margin:5px 0 7px; border-radius:6px 6px 2px 2px; overflow:hidden; }
+.cs-cols i s { display:block; border-top:1px solid #0b1230; }
+.cs-cols i s:first-child { border-top:none; }
+.cs-cols button:disabled i { background:rgba(var(--glow),0.3); }
+.cs-cols.picked button[aria-pressed=false] i { opacity:0.35; }
 .cs-cols button[aria-pressed=true] { color:#fff; font-weight:600; background:rgba(var(--glow),0.16); }
 #client-sales button:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
 .cs-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; grid-auto-flow:dense; }
@@ -3520,6 +3522,13 @@ function kpiSales(list){
 // latest year with sales. '' means all years, or the whole year.
 const clientSales = { year:null, month:'', order:'high', find:'', open:new Set() };
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+// A client keeps one color everywhere: its place on the price list picks it, so
+// add new clients at the bottom of the list. Anyone not on the list is gray.
+const CLIENT_COLORS = ['201,211,224','34,211,238','255,157,66','94,224,138','255,139,216','255,207,51','143,168,255','224,176,138','45,212,191','197,139,255','77,155,255','255,111,145','190,242,80'];
+function csColor(label){
+  const labels = [...new Set(kpi.prices.map(p => p.label))].filter(l => !/^(retake|not billed)$/i.test(l)), i = labels.indexOf(label);
+  return i < 0 ? '138,148,163' : CLIENT_COLORS[i % CLIENT_COLORS.length];
+}
 const csSum = list => list.reduce((a,e) => a + e.amount, 0);
 const csShort = v => v >= 1000 ? `$${(v / 1000).toFixed(v < 9950 ? 1 : 0).replace(/\.0$/, '')}k` : usd(v);
 const csCount = (x, one, many) => `${x.toLocaleString('en-US')} ${x === 1 ? one : many}`;
@@ -3580,6 +3589,8 @@ function renderClientSales(all, waiting){
   if (cs.order === 'low') paid.reverse();
   if (cs.order === 'name') paid.sort((a,b) => a.label.localeCompare(b.label));
 
+  // Each bar is stacked by client, biggest client of the year at the bottom.
+  const stack = [...new Set(whole.map(e => e.label))].map(l => [l, csSum(whole.filter(e => e.label === l))]).sort((a,b) => a[1] - b[1]).map(x => x[0]);
   const colSums = cols.map(c => csSum(whole.filter(c.of))), most = Math.max(1, ...colSums);
   const chart = svyEl('div', { className:'cs-chart' },
     svyEl('div', { className:'cs-total' }, svyEl('b', { textContent:usd(total) }), `in ${when}${find ? `, ${csCount(paid.length, 'client', 'clients')} matching “${cs.find.trim()}”` : ''}`,
@@ -3587,7 +3598,8 @@ function renderClientSales(all, waiting){
     svyEl('div', { className:'cs-cols' + (picked ? ' picked' : '') }, ...cols.map((c,i) => {
       const v = colSums[i], b = svyEl('button', { type:'button', id:`cs-col-${c.key}`, disabled:!whole.some(c.of), title:`${c.long}: ${usd(v)}`,
         onclick:() => redraw(everyYear ? { year:c.key } : { month:cs.month === c.key ? '' : c.key }, everyYear ? `cs-year-${c.key}` : `cs-col-${c.key}`) },
-        v ? csShort(v) : '', svyEl('i', { style:`height:${v ? Math.max(3, Math.round(115 * v / most)) : 2}px` }), c.head);
+        v ? csShort(v) : '', svyEl('i', { style:`height:${v ? Math.max(3, Math.round(150 * v / most)) : 2}px` }, ...stack.map(l => [l, csSum(whole.filter(e => e.label === l && c.of(e)))]).filter(x => x[1])
+          .map(([l, x]) => svyEl('s', { title:`${l}, ${c.long}: ${usd(x)}`, style:`height:${100 * x / v}%;background:rgb(${csColor(l)})` }))), c.head);
       b.setAttribute('aria-label', `${c.long}, ${usd(v)}`);
       return pressed(b, picked && cs.month === c.key);
     })));
@@ -3602,7 +3614,7 @@ function renderClientSales(all, waiting){
       svyEl('i', { style:`height:${sums[j] ? Math.max(3, Math.round(46 * sums[j] / top)) : 1}px` }), k.letter)));
     mini.setAttribute('role', 'img');
     mini.setAttribute('aria-label', cols.map((k,j) => sums[j] ? `${k.long} ${usd(sums[j])}` : '').filter(Boolean).join(', '));
-    return svyEl('div', { className:'cs-card' + (c.rank === 1 ? ' top' : '') + (open ? ' open' : '') },
+    return svyEl('div', { className:'cs-card' + (c.rank === 1 ? ' top' : '') + (open ? ' open' : ''), style:`--c:rgb(${csColor(c.label)});--glow:${csColor(c.label)}` },
       svyEl('div', { className:'cs-name' }, svyEl('span', { textContent:c.rank }), c.label),
       svyEl('div', { className:'cs-money', textContent:usd(c.sales) }),
       svyEl('div', { className:'cs-meter' }, svyEl('i', { style:`width:${Math.max(1, share)}%` })),
