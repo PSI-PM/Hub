@@ -1980,8 +1980,8 @@ function upcomingFederalHolidays(){
       d: h.d,
       label: h.name,
       note: h.actual.getTime() === h.d.getTime()
-        ? 'Federal holiday'
-        : `Federal holiday, observed. The holiday itself is ${h.actual.toLocaleDateString('en-US', { weekday:'long' })}, ${formatDateShort(h.actual)}.`
+        ? 'Federal holiday, PSI PM closed'
+        : `Federal holiday (observed), PSI PM closed. The holiday itself is ${h.actual.toLocaleDateString('en-US', { weekday:'long' })}, ${formatDateShort(h.actual)}.`
     }));
 }
 
