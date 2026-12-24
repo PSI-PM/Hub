@@ -471,7 +471,6 @@ button { cursor:pointer; font-family:inherit; }
 .kpi-facts b { display:block; font-size:19px; font-weight:600; color:var(--gray-900); font-variant-numeric:tabular-nums; }
 .kpi p { font-size:16px; color:var(--gray-400); line-height:1.5; margin-top:12px; }
 @media (max-width:900px){ .kpi-grid { grid-template-columns:1fr; } }
-.svy-h { font-size:19px; margin:22px 0 4px; }
 .svy-note { font-size:14px; color:var(--gray-400); line-height:1.5; margin-bottom:10px; }
 .svy-legend { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:14px; color:var(--gray-400); margin-bottom:10px; }
 .svy-legend i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:6px; vertical-align:-2px; }
@@ -483,6 +482,20 @@ button { cursor:pointer; font-family:inherit; }
 .svy-seg:hover, .svy-seg:focus-visible { filter:brightness(1.2); outline:2px solid #fff; outline-offset:1px; }
 .svy-tip { position:fixed; z-index:300; pointer-events:none; display:none; max-width:260px; padding:8px 11px; border-radius:8px; background:#0a1a3a; border:1px solid rgba(0,180,255,0.5); font-size:14px; color:var(--gray-400); }
 .svy-tip b { display:block; font-size:16px; color:var(--gray-900); }
+.svy-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.svy-key { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; margin-bottom:14px; }
+.svy-key .exp-stat { display:block; width:100%; text-align:left; font-family:inherit; }
+.svy-key button.exp-stat:hover, .svy-key button.exp-stat:focus-visible { border-color:rgba(0,180,255,0.6); }
+.svy-key .t { font-size:16px; color:var(--gray-700); margin-top:2px; }
+.svy-sec { border-top:0.5px solid var(--card-border); }
+.svy-sec > summary { display:flex; align-items:baseline; gap:4px 12px; flex-wrap:wrap; padding:13px 4px; cursor:pointer; list-style:none; font-size:16px; }
+.svy-sec > summary::-webkit-details-marker { display:none; }
+.svy-sec > summary::before { content:'▸'; color:var(--blue); }
+.svy-sec[open] > summary::before { content:'▾'; }
+.svy-sec > summary:hover b { color:var(--blue); }
+.svy-sec > summary b { font-weight:600; color:var(--gray-900); }
+.svy-sec > summary span { margin-left:auto; font-size:14px; color:var(--gray-400); }
+.svy-sec > div { padding:4px 4px 18px; }
 .svy-tablewrap summary { cursor:pointer; font-size:14px; color:var(--blue); font-weight:600; margin-top:8px; }
 table.svy-table td.num, table.svy-table th.num { text-align:right; font-variant-numeric:tabular-nums; }
 .svy-comments-bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0 6px; }
@@ -3003,7 +3016,8 @@ const SURVEY_SCALE = [
   { score:1, label:'Strongly disagree', color:'#d03b3b' },
 ];
 const survey = { rows:[], formsFile:null, flowOk:false, stamp:null, loading:false,
-  period:'all', instructor:'', course:'', group:'', topic:'most', search:'', lowOnly:false, showAll:false };
+  period:'all', instructor:'', course:'', group:'', topic:'most', search:'', lowOnly:false, showAll:false,
+  filters:false, open:new Set() }; // the filter row and detail sections start closed
 
 function svyEl(tag, props = {}, ...kids){
   const n = Object.assign(document.createElement(tag), props);
@@ -3124,6 +3138,17 @@ function setSurvey(change){
   renderSurvey();
 }
 
+// Applies a filter or opens a section from a click further down, then brings the
+// top of the results back into view, because the page above the click changes height.
+function svyJump(change, ...sections){
+  sections.forEach(s => survey.open.add(s));
+  setSurvey(change);
+  const target = document.getElementById(change.group || change.instructor ? 'survey-card' : `svy-sec-${sections[0]}`);
+  target.style.scrollMarginTop = '120px'; // clears the two sticky bars
+  target.scrollIntoView({ block:'start' });
+  (target.id === 'survey-card' ? document.getElementById('svy-clear') : target.querySelector('summary'))?.focus({ preventScroll:true });
+}
+
 function svySelect(id, label, options, value, onpick){
   const sel = svyEl('select', { id, onchange:() => { onpick(sel.value); document.getElementById(id)?.focus(); } });
   options.forEach(([v,t]) => sel.append(svyEl('option', { value:v, textContent:t })));
@@ -3156,16 +3181,28 @@ function renderSurvey(){
   document.getElementById('svy-tip').style.display = 'none';
   const uniq = key => [...new Set(all.map(r => r[key]))].sort();
   const rows = surveyFiltered();
-  const h = text => svyEl('h3', { className:'svy-h', textContent:text });
   const note = text => svyEl('p', { className:'svy-note', textContent:text });
 
-  // Source line
+  const filtered = survey.instructor || survey.course || survey.group || survey.period !== 'all';
+
+  // Source line and buttons
+  const expand = svyEl('button', { type:'button', className:'chip' });
+  const labelExpand = () => { expand.textContent = [...box.querySelectorAll('.svy-sec')].every(d => d.open) ? 'Collapse all' : 'Expand all'; };
+  expand.onclick = () => {
+    const open = expand.textContent === 'Expand all';
+    box.querySelectorAll('.svy-sec').forEach(d => { d.open = open; });
+  };
   const source = svyEl('div', { className:'svy-source' },
-    svyEl('span', { textContent: (all.length
-      ? `${svyPlural(all.length)}, newest ${formatDateWithYear(all[all.length - 1].date)}.` : 'No survey responses yet.')
+    svyEl('span', { textContent: (!all.length ? 'No survey responses yet.'
+      : filtered ? `Showing ${rows.length} of ${svyPlural(all.length)}.`
+      : `${svyPlural(all.length)}, newest ${formatDateWithYear(all[all.length - 1].date)}.`)
       + (survey.flowOk ? '' : " Newer ones may be missing: the Hub couldn't read Hub Survey Responses. Ask Scott to share it with you.") }),
-    survey.formsFile ? svyEl('a', { className:'srch-btn alt', href:survey.formsFile.webUrl, target:'_blank', rel:'noopener', textContent:'Check for missed responses ↗',
-      title:'New responses arrive on their own. If one is missing, this opens the Forms workbook in Excel, which pulls in every answer. Come back here when it has loaded.' }) : null);
+    svyEl('div', { className:'svy-actions' },
+      survey.formsFile ? svyEl('a', { className:'chip', style:'text-decoration:none', href:survey.formsFile.webUrl, target:'_blank', rel:'noopener', textContent:'Check for missed responses ↗',
+        title:'New responses arrive on their own. If one is missing, this opens the Forms workbook in Excel, which pulls in every answer. Come back here when it has loaded.' }) : null,
+      svyEl('button', { type:'button', id:'svy-filter-btn', className:'chip' + (survey.filters ? ' on' : ''), textContent:'Filter', ariaExpanded:String(survey.filters),
+        onclick:() => { survey.filters = !survey.filters; renderSurvey(); document.getElementById('svy-filter-btn').focus(); } }),
+      rows.length ? expand : null));
 
   // Filters
   const groups = [...new Set(all.filter(r => (!survey.instructor || r.instructor === survey.instructor) && (!survey.course || r.course === survey.course)).map(r => r.group))]
@@ -3177,25 +3214,49 @@ function renderSurvey(){
     svySelect('svy-course', 'Course', [['','All courses'], ...uniq('course').map(x => [x,x])], survey.course, v => setSurvey({ course:v })),
     svySelect('svy-group', 'Class', [['','All classes'], ...groups.map(g => [g.key, groupName(g)])], survey.group, v => setSurvey({ group:v, period: v ? 'all' : survey.period })));
 
-  const parts = [source, filters];
-  if (survey.instructor || survey.course || survey.group || survey.period !== 'all')
-    parts.push(svyEl('div', { style:'margin-bottom:14px' }, svyEl('button', { className:'chip', textContent:'Clear filters',
-      onclick:() => setSurvey({ period:'all', instructor:'', course:'', group:'' }) })));
+  const parts = survey.filters ? [source, filters] : [source];
+  if (filtered) {
+    const chosen = survey.group ? groupName(all.find(r => r.group.key === survey.group)?.group || { key:survey.group })
+      : [survey.instructor, survey.course, { 30:'last 30 days', 90:'last 90 days', year:'this year' }[survey.period]].filter(Boolean).join(', ');
+    parts.push(svyEl('div', { style:'margin-bottom:14px' }, svyEl('button', { id:'svy-clear', type:'button', className:'chip on', textContent:`${chosen} ✕`, ariaLabel:`Clear filters: ${chosen}`,
+      onclick:() => { setSurvey({ period:'all', instructor:'', course:'', group:'' }); document.getElementById('svy-filter-btn').focus(); } })));
+  }
   if (!rows.length) {
     parts.push(svyEl('div', { className:'empty-state', textContent:'No survey responses match these filters.' }));
     return box.replaceChildren(...parts);
   }
+
+  // The short view: what stands out, then one closed line per section
+  const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+  const range = list => { const v = list.filter(x => x != null).map(svyFmt).sort((a,b) => a - b); return !v.length ? 'no ratings' : v[0] === v[v.length - 1] ? `average ${v[0]}` : `averages ${v[0]} to ${v[v.length - 1]}`; };
+  const section = (key, title, brief, ...kids) => {
+    const d = svyEl('details', { className:'svy-sec', id:`svy-sec-${key}`, open:survey.open.has(key) },
+      svyEl('summary', {}, svyEl('b', { textContent:title }), svyEl('span', { textContent:brief })), svyEl('div', {}, ...kids));
+    d.ontoggle = () => { if (!d.isConnected) return; survey.open[d.open ? 'add' : 'delete'](key); labelExpand(); };
+    parts.push(d);
+  };
+  const qAvgs = SURVEY_QUESTIONS.map((q,i) => svyAvg(rows.map(r => r.scores[i]))), rated = qAvgs.filter(x => x != null).map(svyFmt);
+  const tile = (k, v, small, text, onclick) => svyEl('button', { type:'button', className:'exp-stat', onclick }, svyEl('div', { className:'k', textContent:k }),
+    svyEl('div', { className:'v' }, v, svyEl('small', { textContent:' ' + small })), svyEl('div', { className:'t', textContent:text }));
+  const atScore = v => { const names = SURVEY_QUESTIONS.filter((q,i) => qAvgs[i] != null && svyFmt(qAvgs[i]) === v).map(q => q.short); return names.length > 2 ? `${names.length} questions tied` : names.join(', '); };
+  const best = rated.length ? rated.reduce((a,b) => +b > +a ? b : a) : null, worst = rated.length ? rated.reduce((a,b) => +b < +a ? b : a) : null;
+  const lowCount = rows.filter(r => r.scores.some(s => s != null && s <= 3)).length;
+  const toRatings = () => svyJump({}, 'ratings');
+  parts.push(svyEl('div', { className:'svy-key' },
+    ...(best == null ? [] : best === worst ? [tile('Every question', best, 'out of 5', 'All rated the same', toRatings)]
+      : [tile('Highest rated', best, 'out of 5', atScore(best), toRatings), tile('Lowest rated', worst, 'out of 5', atScore(worst), toRatings)]),
+    tile('Low ratings', String(lowCount), `of ${svyPlural(rows.length)}`, 'Gave at least one 3 or lower', () => svyJump({ lowOnly:true, topic:'least', search:'' }, 'comments'))));
 
   // Headline numbers
   const agree = rows.map(r => r.scores[5]).filter(x => x != null), rec = rows.map(r => r.scores[6]).filter(x => x != null);
   const pct = v => v.length ? `${Math.round(100 * v.filter(x => x >= 4).length / v.length)}%` : '–';
   const stat = (k, v, small) => svyEl('div', { className:'exp-stat' }, svyEl('div', { className:'k', textContent:k }),
     svyEl('div', { className:'v' }, v, small ? svyEl('small', { textContent:' ' + small }) : null));
-  parts.push(svyEl('div', { className:'svy-stats' }, stat('Responses', String(rows.length)), stat('Average rating', svyFmt(svyOverall(rows)), 'out of 5'),
-    stat('Satisfied overall', pct(agree)), stat('Would recommend PSI', pct(rec))));
+  const ratings = [svyEl('div', { className:'svy-stats' }, stat('Responses', String(rows.length)), stat('Average rating', svyFmt(svyOverall(rows)), 'out of 5'),
+    stat('Satisfied overall', pct(agree)), stat('Would recommend PSI', pct(rec)))];
 
   // Ratings by question
-  parts.push(h('Ratings by question'), svyEl('div', { className:'svy-legend' },
+  ratings.push(svyEl('div', { className:'svy-legend', style:'margin-top:16px' },
     ...SURVEY_SCALE.map(s => svyEl('span', {}, svyEl('i', { style:`background:${s.color}` }), s.label)), svyEl('span', { textContent:'Average out of 5 at right' })));
   const counts = SURVEY_QUESTIONS.map((q,i) => SURVEY_SCALE.map(s => rows.filter(r => r.scores[i] === s.score).length));
   SURVEY_QUESTIONS.forEach((q,i) => {
@@ -3209,25 +3270,28 @@ function renderSurvey(){
       svyTip(seg, share, `${s.label}, ${q.short}`);
       bar.append(seg);
     });
-    parts.push(svyEl('div', { className:'svy-q' }, svyEl('span', { textContent:q.short }), bar, svyEl('span', { className:'avg', textContent:svyFmt(svyAvg(rows.map(r => r.scores[i]))) })));
+    ratings.push(svyEl('div', { className:'svy-q' }, svyEl('span', { textContent:q.short }), bar, svyEl('span', { className:'avg', textContent:svyFmt(qAvgs[i]) })));
   });
-  parts.push(svyEl('details', { className:'svy-tablewrap' }, svyEl('summary', { textContent:'Show as a table' }),
+  ratings.push(svyEl('details', { className:'svy-tablewrap' }, svyEl('summary', { textContent:'Show as a table' }),
     svyTable([['Question'], ...SURVEY_SCALE.map(s => [s.label,1]), ['Average',1]],
-      SURVEY_QUESTIONS.map((q,i) => [q.short, ...counts[i].map(String), svyFmt(svyAvg(rows.map(r => r.scores[i])))]))));
+      SURVEY_QUESTIONS.map((q,i) => [q.short, ...counts[i].map(String), svyFmt(qAvgs[i])]))));
+  section('ratings', 'Ratings by question', `${SURVEY_QUESTIONS.length} questions, ${range(qAvgs)}`, ...ratings);
 
   // Instructors and classes
-  const pick = (text, change) => svyEl('button', { type:'button', className:'course-link', textContent:text, onclick:() => setSurvey(change) });
+  const pick = (text, change) => svyEl('button', { type:'button', className:'course-link', textContent:text, onclick:() => svyJump(change, 'ratings', change.group ? 'comments' : 'classes') });
   const avgOf = (rs, idx) => svyFmt(svyAvg(rs.flatMap(r => idx.map(i => r.scores[i]))));
   const nums = rs => [String(rs.length), svyFmt(svyOverall(rs)), avgOf(rs, [0,1]), avgOf(rs, [2,3]), avgOf(rs, [6])];
   const numHeads = [['Responses',1],['Average',1],['Instructor score',1],['Materials and LMS',1],['Recommend',1]];
   if (!survey.instructor && !survey.group) {
-    parts.push(h('By instructor'), note('Select a name to see only their results. Averages from a few responses can swing a lot.'),
-      svyTable([['Instructor'], ...numHeads], [...new Set(rows.map(r => r.instructor))].sort()
+    const names = [...new Set(rows.map(r => r.instructor))].sort();
+    section('instructors', 'By instructor', `${plural(names.length, 'instructor')}, ${range(names.map(who => svyOverall(rows.filter(r => r.instructor === who))))}`, note('Select a name to see only their results. Averages from a few responses can swing a lot.'),
+      svyTable([['Instructor'], ...numHeads], names
         .map(who => [pick(who, { instructor:who }), ...nums(rows.filter(r => r.instructor === who))])));
   }
   if (!survey.group) {
-    parts.push(h('By class'), note('The survey does not ask for a class number, so responses for the same instructor and course within a week of each other count as one class.'),
-      svyTable([['Survey dates'],['Instructor'],['Course'], ...numHeads], [...new Set(rows.map(r => r.group))].sort((a,b) => b.last - a.last).map(g => {
+    const classes = [...new Set(rows.map(r => r.group))].sort((a,b) => b.last - a.last);
+    section('classes', 'By class', `${classes.length} class${classes.length === 1 ? '' : 'es'}, newest ${svyGroupDates(classes[0])}`, note('The survey does not ask for a class number, so responses for the same instructor and course within a week of each other count as one class.'),
+      svyTable([['Survey dates'],['Instructor'],['Course'], ...numHeads], classes.map(g => {
         const rs = rows.filter(r => r.group === g);
         return [pick(svyGroupDates(g), { group:g.key, period:'all' }), rs[0].instructor, rs[0].course, ...nums(rs)];
       })));
@@ -3267,9 +3331,10 @@ function renderSurvey(){
     oninput:() => { survey.search = search.value; survey.showAll = false; drawComments(); } });
   search.setAttribute('aria-label', 'Search comments');
   bar.append(low, search);
-  parts.push(h('Comments'), bar, list);
+  section('comments', 'Comments', plural(rows.reduce((n,r) => n + SURVEY_COMMENTS.filter(c => !blank.test(r.comments[c.key])).length, 0), 'comment'), bar, list);
   drawComments();
   box.replaceChildren(...parts);
+  labelExpand();
 }
 
 // ── YEAR AT A GLANCE ────────────────────────────
