@@ -667,6 +667,11 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
 .date-row:last-child { margin-bottom:0; }
 .date-row .date { font-size:14px; color:var(--blue); font-weight:700; min-width:54px; flex-shrink:0; }
 .date-row .label { font-size:16px; color:var(--gray-400); }
+#important-dates-list .date-row .date { min-width:96px; }
+#important-dates-list .impd-more { margin-top:14px; background:none; border:none; padding:0; color:var(--blue); font-size:16px; font-weight:600; font-family:inherit; cursor:pointer; }
+.impd-many { margin:16px 0 12px; }
+.impd-many textarea { font-family:inherit; line-height:1.5; }
+.date-row .date-note { display:block; font-size:14px; color:var(--gray-500); line-height:1.4; }
 
 /* ── DOCS ── */
 .doc-row { display:flex; align-items:center; gap:12px; margin-bottom:13px; }
@@ -941,6 +946,11 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
             </div>
           </div>
           <button class="btn-submit-form" id="impd-post-btn" onclick="submitImportantDate()">Add date</button>
+          <div class="form-field impd-many">
+            <label for="impd-many">Or add several at once</label>
+            <textarea id="impd-many" rows="5" placeholder="One per line, for example:&#10;Mar 1, 2027 | Client survey due"></textarea>
+          </div>
+          <button class="btn-submit-form" id="impd-many-btn" onclick="submitManyDates()">Add all</button>
         </div>
         <div id="important-dates-list">
           <div class="skeleton-line" style="width:90%"></div>
@@ -1367,7 +1377,6 @@ const ANNOUNCEMENTS = [
 // Fallback only — shown if the 'Hub Important Dates' SharePoint list doesn't
 // exist yet. Once created, dates are managed on-screen like announcements.
 const IMPORTANT_DATES = [
-  { date: "Jul 4",  label: "Office closed — holiday" },
   { date: "Jul 15", label: "ATP annual renewal due" },
   { date: "Aug 1",  label: "PMP exam content outline review" }
 ];
@@ -1956,6 +1965,35 @@ async function removeAnnouncement(itemId){
 // IMPORTANT_DATES array renders as a read-only fallback.
 // Display rule: only today-forward, sorted soonest first — past dates
 // retire themselves.
+// Federal holidays are mixed in automatically from federalHolidayList() (the same
+// rules the class calendar uses), so nobody has to type them in each year.
+const HOLIDAYS_SHOWN = 12; // the next 12, so every holiday is always on the list
+
+function upcomingFederalHolidays(){
+  const today = todayDateOnly();
+  const y = today.getFullYear();
+  return [y, y + 1, y + 2]
+    .flatMap(yr => federalHolidayList(yr))
+    .filter(h => h.d >= today)
+    .slice(0, HOLIDAYS_SHOWN)
+    .map(h => ({
+      d: h.d,
+      label: h.name,
+      note: h.actual.getTime() === h.d.getTime()
+        ? 'Federal holiday'
+        : `Federal holiday, observed. The holiday itself is ${h.actual.toLocaleDateString('en-US', { weekday:'long' })}, ${formatDateShort(h.actual)}.`
+    }));
+}
+
+// Dates in a later year carry the year, so Dec 25 this year and Dec 24 next
+// year can't be mixed up.
+function importantDateRow(r, removeBtn){
+  const when = !r.d ? '—'
+    : r.d.getFullYear() === todayDateOnly().getFullYear() ? formatDateShort(r.d)
+    : formatDateWithYear(r.d);
+  const note = r.note ? `<span class="date-note">${escHtml(r.note)}</span>` : '';
+  return `<div class="date-row"><span class="date">${when}</span><span class="label">${escHtml(r.label)}${note}</span>${removeBtn || ''}</div>`;
+}
 async function resolveImportantDatesListId(){
   if (state.importantDatesListId) return state.importantDatesListId;
   const lists = await graphGetAll(`/sites/${CONFIG.siteHostname},${CONFIG.siteId}/lists?$select=id,displayName`);
@@ -2028,20 +2066,28 @@ function renderImportantDates(){
   if (dateCol){
     const today = todayDateOnly();
     rows = rows.filter(r => !r.d || r.d >= today);          // past dates retire
-    rows.sort((a,b) => (a.d?.getTime() ?? Infinity) - (b.d?.getTime() ?? Infinity));
   }
+  rows = rows.concat(upcomingFederalHolidays());
+  rows.sort((a,b) => (a.d?.getTime() ?? Infinity) - (b.d?.getTime() ?? Infinity));
 
-  if (!rows.length){
-    listEl.innerHTML = `<div class="empty-state">No upcoming dates.${canEdit ? ' Use “+ Add” to post one.' : ''}</div>`;
-    return;
-  }
-
-  listEl.innerHTML = rows.map(r => {
-    const removeBtn = canEdit
+  const shown = _allDatesShown ? rows : rows.slice(0, DATES_SHOWN);
+  const more = rows.length > DATES_SHOWN
+    ? `<button class="impd-more" onclick="toggleAllDates()">${_allDatesShown ? 'Show fewer dates' : `Show all ${rows.length} dates`}</button>`
+    : '';
+  listEl.innerHTML = shown.map(r => {
+    const removeBtn = canEdit && r.id   // holidays are automatic, nothing to remove
       ? `<button class="ann-x" title="Remove date" onclick="removeImportantDate('${r.id}')">×</button>`
       : '';
-    return `<div class="date-row"><span class="date">${r.d ? formatDateShort(r.d) : '—'}</span><span class="label">${escHtml(r.label)}</span>${removeBtn}</div>`;
-  }).join('');
+    return importantDateRow(r, removeBtn);
+  }).join('') + more;
+}
+
+// The next few dates show at first; the rest open on request.
+const DATES_SHOWN = 10;
+let _allDatesShown = false;
+function toggleAllDates(){
+  _allDatesShown = !_allDatesShown;
+  renderImportantDates();
 }
 
 function renderImportantDatesFallback(){
@@ -2050,7 +2096,7 @@ function renderImportantDatesFallback(){
   const setupNote = hasOpsCenterAccess()
     ? `<div class="empty-state" style="text-align:left;padding:12px;border:0.5px dashed var(--card-border);border-radius:10px;margin-top:8px;">To manage dates from this screen, create a SharePoint list named “${escHtml(CONFIG.importantDatesListName)}” on the PSI site with one <strong style="color:var(--gray-700)">Date</strong> column (Date and time type, date only) named <strong style="color:var(--gray-700)">Date</strong>. The event label goes in Title. Found automatically on next sign-in.</div>`
     : '';
-  listEl.innerHTML = IMPORTANT_DATES.map(d => `
+  listEl.innerHTML = upcomingFederalHolidays().map(h => importantDateRow(h)).join('') + IMPORTANT_DATES.map(d => `
     <div class="date-row"><span class="date">${d.date}</span><span class="label">${d.label}</span></div>
   `).join('') + setupNote;
 }
@@ -2102,6 +2148,72 @@ async function submitImportantDate(){
   }
   showLoading(false);
   btn.disabled = false; btn.textContent = 'Add date';
+}
+
+// 'Feb 12, 2027', '2/12/2027' or '2027-02-12' to '2027-02-12'; null if it
+// isn't a real date with a year.
+function parseTypedDate(text){
+  const t = text.trim();
+  let y, m, d, x;
+  if ((x = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) [y, m, d] = [+x[1], +x[2], +x[3]];
+  else if ((x = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) [y, m, d] = [+x[3], +x[1], +x[2]];
+  else if ((x = t.match(/^([a-z]{3,9})\.? (\d{1,2}),? (\d{4})$/i))){
+    const i = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(x[1].slice(0, 3).toLowerCase());
+    [y, m, d] = [+x[3], i + 1, +x[2]];
+  } else return null;
+  const check = new Date(y, m - 1, d);
+  if (check.getFullYear() !== y || check.getMonth() !== m - 1 || check.getDate() !== d) return null;
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+// Adds every "date | label" line. Lines already on the list are skipped, and
+// lines that don't get added stay in the box, so pressing Add all again is safe.
+async function submitManyDates(){
+  const box = document.getElementById('impd-many');
+  const btn = document.getElementById('impd-many-btn');
+  const lines = box.value.split('\n').map(l => l.trim()).filter(Boolean);
+  if (!lines.length){ showToast('Paste at least one line first.', 'error'); return; }
+
+  const entries = [];
+  for (const line of lines){
+    const cut = line.indexOf('|');
+    const date = cut > 0 ? parseTypedDate(line.slice(0, cut)) : null;
+    const label = cut > 0 ? line.slice(cut + 1).trim() : '';
+    if (!date || !label){ showToast(`Nothing added. Check this line: ${line}`, 'error'); return; }
+    entries.push({ line, date, label });
+  }
+
+  btn.disabled = true; btn.textContent = 'Adding…'; showLoading(true);
+  let added = 0, skipped = 0, left = entries.map(e => e.line);
+  try {
+    const listId = await resolveImportantDatesListId();
+    if (!listId) throw new Error(`List “${CONFIG.importantDatesListName}” not found in SharePoint yet.`);
+    const cols = await resolveImportantDatesColumns(listId);
+    if (!cols.date) throw new Error('The dates list has no Date column.');
+    const base = `/sites/${CONFIG.siteHostname},${CONFIG.siteId}/lists/${listId}/items`;
+    const key = (date, label) => `${date}|${label.trim().toLowerCase()}`;
+    const have = new Set((await graphGetAll(`${base}?expand=fields`)).map(i => {
+      const d = parseDateOnly(cellText(i.fields?.[cols.date]));
+      return d ? key(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, cellText(i.fields?.Title)) : '';
+    }));
+    for (const e of entries){
+      if (have.has(key(e.date, e.label))) skipped++;
+      else {
+        await graphPost(base, { fields: { Title: e.label, [cols.date]: e.date } });
+        have.add(key(e.date, e.label));
+        added++;
+      }
+      left = left.slice(1);
+    }
+    showToast(`${added} date${added === 1 ? '' : 's'} added ✓${skipped ? ` (${skipped} already there)` : ''}`, 'success');
+    document.getElementById('impd-form').style.display = 'none';
+  } catch(e){
+    showToast(`${added} added, ${left.length} left in the box: ${e.message}`, 'error');
+  }
+  box.value = left.join('\n');
+  if (added) await loadImportantDates();
+  showLoading(false);
+  btn.disabled = false; btn.textContent = 'Add all';
 }
 
 async function removeImportantDate(itemId){
@@ -5020,8 +5132,11 @@ let _calState = { year: null, month: null }; // month is 0-based
 // maintenance. Observed-date shifting (Sat→Fri, Sun→Mon) is applied so the mark
 // lands on the weekday people actually take off — which matters since the
 // calendar only shows Mon–Fri.
+// federalHolidayList returns them in date order: d = the day observed,
+// actual = the holiday's own date. New Year's Day can be observed on Dec 31 of
+// the year before.
 let _calHolidayCache = {};
-function federalHolidays(year){
+function federalHolidayList(year){
   if (_calHolidayCache[year]) return _calHolidayCache[year];
   const nth = (n, weekday, month) => { // nth weekday (0=Sun) of month (0-based)
     const d = new Date(year, month, 1);
@@ -5041,25 +5156,27 @@ function federalHolidays(year){
     if (wd === 0) return new Date(year, m, day+1); // Sun → observed Mon
     return d;
   };
-  const map = {};
-  const add = (dt, name) => { map[`${dt.getFullYear()}-${dt.getMonth()}-${dt.getDate()}`] = name; };
-  add(observed(0,1),  "New Year's Day");
+  const list = [];
+  const add = (d, name, actual) => { list.push({ d, name, actual: actual || d }); };
+  add(observed(0,1),  "New Year's Day", new Date(year, 0, 1));
   add(nth(3,1,0),     "MLK Jr. Day");             // 3rd Monday Jan
   add(nth(3,1,1),     "Presidents' Day");         // 3rd Monday Feb
   add(lastMonday(4),  "Memorial Day");            // last Monday May
-  add(observed(5,19), "Juneteenth");
-  add(observed(6,4),  "Independence Day");
+  add(observed(5,19), "Juneteenth", new Date(year, 5, 19));
+  add(observed(6,4),  "Independence Day", new Date(year, 6, 4));
   add(nth(1,1,8),     "Labor Day");               // 1st Monday Sep
   add(nth(2,1,9),     "Columbus Day");            // 2nd Monday Oct
-  add(observed(10,11),"Veterans Day");
+  add(observed(10,11),"Veterans Day", new Date(year, 10, 11));
   add(nth(4,4,10),    "Thanksgiving");            // 4th Thursday Nov
-  add(observed(11,25),"Christmas Day");
-  _calHolidayCache[year] = map;
-  return map;
+  add(observed(11,25),"Christmas Day", new Date(year, 11, 25));
+  _calHolidayCache[year] = list;
+  return list;
 }
 function holidayNameFor(date){
-  const m = federalHolidays(date.getFullYear());
-  return m[`${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`] || null;
+  const y = date.getFullYear(), t = new Date(y, date.getMonth(), date.getDate()).getTime();
+  // Next year too: its New Year's Day may be observed on this Dec 31.
+  const hit = federalHolidayList(y).concat(federalHolidayList(y + 1)).find(h => h.d.getTime() === t);
+  return hit ? hit.name : null;
 }
 
 function calColorForCourse(fields){
