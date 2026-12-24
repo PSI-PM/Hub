@@ -230,6 +230,14 @@ button { cursor:pointer; font-family:inherit; }
 .inv-remarks .inv-dv { color:var(--gray-400); }
 @media (max-width:640px) { .inv-detail-grid { grid-template-columns:1fr; } }
 
+/* ── HOME CLASS TOTALS ── */
+.home-totals { display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-bottom:18px; }
+.home-total { display:flex; align-items:center; gap:16px; padding:16px 20px; }
+.home-total .n { font-size:34px; font-weight:600; line-height:1; color:var(--blue); font-variant-numeric:tabular-nums; min-width:1.2em; text-align:center; }
+.home-total .t { font-size:16px; font-weight:600; color:var(--gray-900); }
+.home-total .s { font-size:14px; color:var(--gray-400); margin-top:2px; }
+@media (max-width:640px) { .home-totals { gap:10px; } .home-total { flex-direction:column; align-items:flex-start; gap:8px; padding:14px; } .home-total .n { text-align:left; } }
+
 /* ── OPERATIONS LOOKUP (student / class search) ── */
 .srch-input { width:100%; padding:11px 14px; border-radius:8px; border:1.5px solid var(--card-border); background:rgba(0,40,120,0.1); color:var(--gray-900); font-size:16px; outline:none; transition:border-color 0.15s; }
 .srch-input:focus { border-color:rgba(0,180,255,0.5); }
@@ -757,6 +765,34 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
       <p id="greeting-sub">Loading today's overview…</p>
     </div>
 
+    <!-- CLASS TOTALS — shown to everyone -->
+    <div class="home-totals">
+      <div class="card home-total">
+        <div class="n" id="total-in-progress">–</div>
+        <div><div class="t">Classes going on now</div><div class="s">All of PSI, in progress</div></div>
+      </div>
+      <div class="card home-total">
+        <div class="n" id="total-upcoming">–</div>
+        <div><div class="t">Classes coming up</div><div class="s">All of PSI, next 90 days</div></div>
+      </div>
+    </div>
+
+    <!-- MY CLASSES — shown only to people who teach -->
+    <div class="card" id="my-classes-card" style="margin-bottom:18px;display:none;">
+      <h2>My classes <span class="badge" id="my-classes-badge">Next 90 days</span></h2>
+      <div class="table-wrap">
+        <table class="data-table" id="my-classes-table" style="display:none;">
+          <thead>
+            <tr>
+              <th>Course #</th><th>Course</th><th>Client</th><th>Start</th><th>End</th><th>Students</th><th>Status</th><th>Files</th>
+            </tr>
+          </thead>
+          <tbody id="my-classes-rows"></tbody>
+        </table>
+        <div id="my-classes-state"></div>
+      </div>
+    </div>
+
     <!-- MY ONBOARDING TASKS — shown only to people with open onboarding steps -->
     <div class="card" id="home-onboarding-card" style="margin-bottom:18px;display:none;">
       <h2><span id="home-onboarding-title">My onboarding checklist</span> <span class="badge" id="home-onboarding-badge"></span></h2>
@@ -796,9 +832,9 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
       </div>
     </div>
 
-    <!-- UPCOMING CLASSES -->
-    <div class="card" style="margin-bottom:18px;">
-      <h2><span id="classes-title">Upcoming classes</span> <span class="badge" id="classes-badge">Next 45 days</span></h2>
+    <!-- ALL CLASSES — office staff only -->
+    <div class="card" id="all-classes-card" style="margin-bottom:18px;">
+      <h2>All upcoming classes <span class="badge">Next 45 days</span></h2>
       <div class="table-wrap">
         <table class="data-table" id="classes-table" style="display:none;">
           <thead>
@@ -815,7 +851,7 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
           <div class="skeleton-line" style="width:95%"></div>
         </div>
       </div>
-      <a class="view-link" id="full-schedule-link" href="https://psiprojectmanagement.sharepoint.com/sites/PSIProjectManagement/Lists/Courses/AllItems.aspx" target="_blank" rel="noopener">View full schedule &rarr;</a>
+      <a class="view-link" href="https://psiprojectmanagement.sharepoint.com/sites/PSIProjectManagement/Lists/Courses/AllItems.aspx" target="_blank" rel="noopener">View full schedule &rarr;</a>
     </div>
 
     <!-- INSTRUCTOR ASSIGNMENTS + IMPORTANT DATES -->
@@ -866,25 +902,6 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
         <h2>My onboarding</h2>
         <p id="my-onboarding-text" style="font-size:16px;color:var(--gray-400);"></p>
         <a class="view-link" href="onboarding.html" target="_blank" rel="noopener">Open my steps &rarr;</a>
-      </div>
-
-      <!-- MY UPCOMING CLASSES -->
-      <div class="card" style="margin-bottom:18px;">
-        <h2>My upcoming classes</h2>
-        <div class="table-wrap">
-          <table class="data-table" id="my-classes-table" style="display:none;">
-            <thead>
-              <tr>
-                <th>Course</th><th>Client</th><th>Start</th><th>End</th><th>Students</th><th>Status</th><th>Files</th>
-              </tr>
-            </thead>
-            <tbody id="my-classes-rows"></tbody>
-          </table>
-          <div id="my-classes-state" class="loading-state">
-            <div class="skeleton-line" style="width:100%"></div>
-            <div class="skeleton-line" style="width:85%"></div>
-          </div>
-        </div>
       </div>
 
       <!-- STUDENT & CLASS LOOKUP -->
@@ -1575,11 +1592,10 @@ function enterApp(){
     leadTabBtn.style.display = hasLeadershipAccess() ? '' : 'none';
   }
 
-  // Office staff see every class on Home. Everyone else sees only their own.
+  // Everyone sees the class totals, and people who teach also see their own
+  // classes. Only office staff see the full list and who teaches what.
   if (!seesAllClasses()) {
-    document.getElementById('classes-title').textContent = 'My upcoming classes';
-    document.getElementById('classes-badge').textContent = 'Next 90 days';
-    document.getElementById('full-schedule-link').style.display = 'none';
+    document.getElementById('all-classes-card').style.display = 'none';
     document.getElementById('assignments-card').style.display = 'none';
     document.getElementById('assignments-row').style.gridTemplateColumns = '1fr';
   }
@@ -1591,8 +1607,13 @@ function enterApp(){
 
 // Same people as the Operations Center: Wanda, Scott, Amber, Roy and Emily.
 function seesAllClasses(){ return hasOpsCenterAccess(); }
-function onHomeForMe(course){
-  return seesAllClasses() || isMyClass(course.fields, state.user.name || state.user.username || '');
+// Someone teaches if any class, past or present, lists them as an instructor,
+// or if the contact directory gives them an instructor role.
+function isInstructor(){
+  const me = state.user.name || state.user.username || '';
+  const email = (state.user.username || '').trim().toLowerCase();
+  return CONTACTS.some(c => c.email.toLowerCase() === email && /instructor/i.test(c.role)) ||
+    state.courses.some(c => isMyClass(c.fields, me));
 }
 
 // ── STATIC SECTIONS ─────────────────────────────
@@ -2043,7 +2064,6 @@ function switchTab(tabName){
   }
   if (tabName === 'instructor-center') {
     renderMyOnboarding();
-    renderMyUpcomingClasses();
     loadMyAvailability();
     initOpsSearch();
   }
@@ -3569,12 +3589,11 @@ async function loadDashboardData(){
     try { await ensureStudentFieldMap(allStudents); }
     catch(e){ console.warn('Student field map resolve failed — counts will include withdrawn:', e.message); }
 
+    renderClassTotals();
+    renderMyClasses();
     renderUpcomingClasses();
     renderInstructorAssignments();
     updateGreetingSummary();
-    if (document.getElementById('tab-instructor-center').classList.contains('active')) {
-      renderMyUpcomingClasses();
-    }
     populateSingleCourseDropdown();
     renderInvoicingClasses();
     kpi.students = 'ready';
@@ -3585,6 +3604,11 @@ async function loadDashboardData(){
     console.error('Dashboard data load failed:', e);
     document.getElementById('classes-state').innerHTML =
       `<div class="error-state">Couldn't load classes: ${e.message}</div>`;
+    if (!seesAllClasses()) {
+      document.getElementById('my-classes-card').style.display = '';
+      document.getElementById('my-classes-state').innerHTML =
+        `<div class="error-state">Couldn't load classes. Refresh the page to try again.</div>`;
+    }
     document.getElementById('instructor-assignments-list').innerHTML =
       `<div class="error-state">Couldn't load assignments.</div>`;
   }
@@ -3642,7 +3666,7 @@ function activeStudentCountForCourse(course){
   return studentsForCourse(course).filter(s => !isWithdrawnStudent(s.fields)).length;
 }
 
-// ── MY UPCOMING CLASSES (Instructor Center) ─────
+// ── CLASS TOTALS AND MY CLASSES (Home) ──────────
 function namesMatch(a, b){
   if (!a || !b) return false;
   const normA = a.trim().toLowerCase();
@@ -3661,60 +3685,66 @@ function isMyClass(fields, me){
   return names.some(n => namesMatch(n, me));
 }
 
-function renderMyUpcomingClasses(){
-  const tbody = document.getElementById('my-classes-rows');
+// In progress, or starting within the given number of days, soonest first.
+function activeClasses(days){
+  const cutoff = daysFromNow(days);
+  return state.courses.filter(c => {
+    const status = fieldVal(c.fields, 'Status');
+    if (status === 'In Progress') return true;
+    return status === 'Upcoming' && (!c.fields.StartDate || new Date(c.fields.StartDate) <= cutoff);
+  }).sort((a,b) => new Date(a.fields.StartDate || 0) - new Date(b.fields.StartDate || 0));
+}
+function countByStatus(classes, status){
+  return classes.filter(c => fieldVal(c.fields, 'Status') === status).length;
+}
+
+function renderClassTotals(){
+  const all = activeClasses(90);
+  document.getElementById('total-in-progress').textContent = countByStatus(all, 'In Progress');
+  document.getElementById('total-upcoming').textContent = countByStatus(all, 'Upcoming');
+}
+
+function renderMyClasses(){
+  const card = document.getElementById('my-classes-card');
+  if (!isInstructor()) { card.style.display = 'none'; return; }
+  card.style.display = '';
+
   const table = document.getElementById('my-classes-table');
   const stateEl = document.getElementById('my-classes-state');
-
-  if (!state.courses.length){
-    // Data may not have loaded yet if this tab is opened very quickly after sign-in
-    stateEl.innerHTML = `<div class="loading-state">Loading…</div>`;
-    table.style.display = 'none';
-    return;
-  }
-
   const myName = state.user.name || state.user.username || '';
-  const cutoff = daysFromNow(90);
-
-  const mine = state.courses.filter(c => {
-    const status = fieldVal(c.fields, 'Status');
-    if (status !== 'Upcoming' && status !== 'In Progress') return false;
-    if (!isMyClass(c.fields, myName)) return false;
-    if (!c.fields.StartDate) return true;
-    return new Date(c.fields.StartDate) <= cutoff;
-  }).sort((a,b) => new Date(a.fields.StartDate || 0) - new Date(b.fields.StartDate || 0));
+  const mine = activeClasses(90).filter(c => isMyClass(c.fields, myName));
 
   if (!mine.length){
-    stateEl.innerHTML = `<div class="empty-state">No upcoming classes found for ${myName}. If this looks wrong, your name in the Courses list may not exactly match your signed-in name.</div>`;
+    stateEl.innerHTML = `<div class="empty-state">You have no classes in progress or starting in the next 90 days.</div>`;
     table.style.display = 'none';
     return;
   }
 
-  tbody.innerHTML = mine.map(c => {
+  document.getElementById('my-classes-badge').textContent =
+    `${countByStatus(mine, 'In Progress')} in progress, ${countByStatus(mine, 'Upcoming')} upcoming`;
+  document.getElementById('my-classes-rows').innerHTML = mine.map(c => {
     const f = c.fields;
-    const courseType = fieldVal(f, 'CourseType') || f.Title || '';
-    const partner = fieldVal(f, 'Partner');
     const status = fieldVal(f, 'Status');
     const start = f.StartDate ? formatDateShort(new Date(f.StartDate)) : '—';
     const end = f.EndDate ? formatDateShort(new Date(f.EndDate)) : '—';
-    const count = activeStudentCountForCourse(c);
     const filesUrl = trainingRecordsUrl(f.Title);
     const filesLink = filesUrl
       ? `<a href="${filesUrl}" target="_blank" rel="noopener" style="color:var(--blue);font-weight:600;">Open &rarr;</a>`
       : '—';
     return `
       <tr>
-        <td class="course">${courseType}</td>
-        <td>${partner || '—'}</td>
+        <td class="course"><button class="course-link" onclick="openCourseActions('${c.id}')" title="Open course actions">${escHtml(f.Title || '—')}</button></td>
+        <td>${escHtml(fieldVal(f, 'CourseType') || '—')}</td>
+        <td>${escHtml(fieldVal(f, 'Partner') || '—')}</td>
         <td>${start}</td>
         <td>${end}</td>
-        <td>${count}</td>
-        <td><span class="pill ${statusPillClass(status)}">${status || '—'}</span></td>
+        <td>${activeStudentCountForCourse(c)}</td>
+        <td><span class="pill ${statusPillClass(status)}">${status}</span></td>
         <td>${filesLink}</td>
       </tr>`;
   }).join('');
 
-  stateEl.style.display = 'none';
+  stateEl.innerHTML = '';
   table.style.display = '';
 }
 
@@ -5561,21 +5591,14 @@ async function downloadMasterStudentList(btn){
 }
 
 function renderUpcomingClasses(){
-  const cutoff = daysFromNow(seesAllClasses() ? 45 : 90);
-  const upcoming = state.courses.filter(c => {
-    if (!onHomeForMe(c)) return false;
-    const status = fieldVal(c.fields, 'Status');
-    if (status !== 'Upcoming' && status !== 'In Progress') return false;
-    if (!c.fields.StartDate) return true;
-    return new Date(c.fields.StartDate) <= cutoff;
-  }).sort((a,b) => new Date(a.fields.StartDate || 0) - new Date(b.fields.StartDate || 0));
+  const upcoming = activeClasses(45);
 
   const tbody = document.getElementById('classes-rows');
   const table = document.getElementById('classes-table');
   const stateEl = document.getElementById('classes-state');
 
   if (!upcoming.length){
-    stateEl.innerHTML = `<div class="empty-state">${seesAllClasses() ? 'No classes scheduled in the next 45 days.' : 'You have no classes in the next 90 days.'}</div>`;
+    stateEl.innerHTML = `<div class="empty-state">No classes scheduled in the next 45 days.</div>`;
     table.style.display = 'none';
     return;
   }
@@ -5651,8 +5674,11 @@ async function renderRecentDocuments(){
 
 function updateGreetingSummary(){
   const cutoff = daysFromNow(7);
+  // Instructors get their own week. Office staff and other staff get PSI's.
+  const ownWeek = !seesAllClasses() && isInstructor();
+  const me = state.user.name || state.user.username || '';
   const thisWeek = state.courses.filter(c => {
-    if (!onHomeForMe(c)) return false;
+    if (ownWeek && !isMyClass(c.fields, me)) return false;
     const status = fieldVal(c.fields, 'Status');
     if (status !== 'Upcoming' && status !== 'In Progress') return false;
     if (!c.fields.StartDate) return false;
@@ -5664,7 +5690,7 @@ function updateGreetingSummary(){
   const instructors = new Set();
   thisWeek.forEach(c => instructorNames(c.fields).forEach(n => instructors.add(n)));
   const dateStr = new Date().toLocaleDateString('en-US', { weekday:'long', month:'long', day:'numeric' });
-  if (!seesAllClasses()){
+  if (ownWeek){
     document.getElementById('greeting-sub').textContent =
       `${dateStr} — ${thisWeek.length ? `you have ${thisWeek.length} class${thisWeek.length===1?'':'es'}` : 'you have no classes'} this week`;
   } else if (thisWeek.length){
