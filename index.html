@@ -565,6 +565,57 @@ table.svy-table td.num, table.svy-table th.num { text-align:right; font-variant-
 .quick-link:hover { border-color:rgba(0,180,255,0.45); background:rgba(0,100,255,0.12); }
 .quick-link .ic { font-size:18px; }
 
+/* Sales by client: month bars on top, then one card per client */
+#client-sales { --c:#c58bff; --glow:176,96,255; }
+.cs-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 20px; margin:14px 0 16px; }
+.cs-pills { display:flex; flex-wrap:wrap; gap:8px; }
+.cs-pills button { padding:7px 18px; border-radius:9px; border:1px solid rgba(var(--glow),0.4); background:rgba(var(--glow),0.06); color:var(--gray-700); font-size:16px; font-weight:600; }
+.cs-pills button[aria-pressed=true] { background:rgba(var(--glow),0.28); border-color:var(--c); color:#fff; box-shadow:0 0 12px rgba(var(--glow),0.35); }
+.cs-bar .stu-field { flex-direction:row; align-items:center; gap:10px; }
+.cs-bar .cs-find { flex:1 1 240px; max-width:380px; }
+.cs-find input { width:100%; padding:9px 14px; border-radius:9px; border:1px solid rgba(var(--glow),0.4); background:rgba(var(--glow),0.06); color:var(--gray-900); font-family:inherit; font-size:16px; outline:none; }
+.cs-find input:focus { border-color:var(--c); box-shadow:0 0 12px rgba(var(--glow),0.35); }
+.cs-find input::placeholder { color:var(--gray-400); }
+.cs-chart { border:1px solid rgba(var(--glow),0.35); border-radius:16px; background:linear-gradient(180deg,rgba(var(--glow),0.12),rgba(var(--glow),0.02)); padding:16px 18px 10px; margin-bottom:18px; }
+.cs-total { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; font-size:16px; color:var(--gray-700); }
+.cs-total b { font-size:36px; font-weight:600; line-height:1.1; color:var(--c); font-variant-numeric:tabular-nums; }
+.cs-total button { margin-left:auto; background:none; border:none; color:var(--blue); font-size:16px; font-weight:600; }
+.cs-cols { display:flex; gap:8px; margin-top:8px; overflow-x:auto; }
+.cs-cols button { flex:1 1 0; min-width:44px; max-width:160px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:215px; padding:0 2px 6px; border:none; border-radius:10px; background:none; color:var(--gray-400); font-size:14px; }
+.cs-cols button:not(:disabled):hover { background:rgba(var(--glow),0.12); }
+.cs-cols button:disabled { cursor:default; color:var(--gray-500); }
+.cs-cols i { display:block; width:72%; margin:5px 0 7px; border-radius:6px 6px 2px 2px; overflow:hidden; }
+.cs-cols i s { display:block; border-top:1px solid #0b1230; }
+.cs-cols i s:first-child { border-top:none; }
+.cs-cols button:disabled i { background:rgba(var(--glow),0.3); }
+.cs-cols.picked button[aria-pressed=false] i { opacity:0.35; }
+.cs-cols button[aria-pressed=true] { color:#fff; font-weight:600; background:rgba(var(--glow),0.16); }
+#client-sales button:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+.cs-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; grid-auto-flow:dense; }
+.cs-card { position:relative; display:flex; flex-direction:column; min-width:0; padding:16px 18px; border-radius:16px; border:1px solid rgba(var(--glow),0.35); background:linear-gradient(180deg,rgba(var(--glow),0.10),rgba(var(--glow),0.02)); }
+.cs-card.top { border-color:var(--c); box-shadow:0 0 18px rgba(var(--glow),0.25); }
+.cs-card.open { grid-column:1 / -1; }
+.cs-name { display:flex; align-items:center; gap:10px; font-size:19px; font-weight:600; color:var(--gray-900); }
+.cs-name span { flex:none; min-width:30px; height:30px; padding:0 6px; display:grid; place-items:center; border-radius:9px; background:rgba(var(--glow),0.22); color:#fff; font-size:16px; }
+.cs-money { font-size:32px; font-weight:600; line-height:1.15; margin-top:10px; color:var(--c); font-variant-numeric:tabular-nums; }
+.cs-share { font-size:14px; color:var(--gray-700); margin-top:8px; }
+.cs-meter { height:8px; margin-top:8px; border-radius:4px; background:rgba(var(--glow),0.16); overflow:hidden; }
+.cs-meter i { display:block; height:100%; border-radius:4px; background:var(--c); }
+.cs-mini { display:flex; align-items:flex-end; gap:4px; height:66px; margin-top:16px; max-width:420px; font-size:14px; line-height:18px; color:var(--gray-500); text-align:center; }
+.cs-mini div { flex:1; min-width:0; }
+.cs-mini i { display:block; border-radius:3px 3px 0 0; background:rgba(var(--glow),0.75); }
+.cs-mini .dim i { opacity:0.35; }
+.cs-mini .on { color:#fff; font-weight:600; } .cs-mini .on i { background:var(--c); }
+.cs-info { font-size:16px; color:var(--gray-400); line-height:1.5; margin:12px 0; }
+.cs-more { margin-top:auto; align-self:flex-start; padding:7px 15px; border-radius:8px; border:1px solid rgba(var(--glow),0.4); background:rgba(var(--glow),0.10); color:var(--gray-900); font-size:14px; font-weight:600; }
+.cs-more:hover { background:rgba(var(--glow),0.22); }
+.cs-classes { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px; margin:4px 0 14px; }
+.cs-class { padding:11px 13px; border-radius:10px; border:1px solid rgba(var(--glow),0.22); background:rgba(0,0,0,0.24); font-size:14px; line-height:1.5; color:var(--gray-400); overflow-wrap:anywhere; }
+.cs-class b { display:flex; justify-content:space-between; gap:10px; font-size:16px; font-weight:600; color:var(--gray-900); }
+.cs-class b span:last-child { flex:none; color:var(--c); font-variant-numeric:tabular-nums; }
+@media (max-width:1000px){ .cs-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:640px){ .cs-grid { grid-template-columns:minmax(0,1fr); } .cs-chart { padding:14px 10px 8px; } .cs-cols { gap:2px; } }
+
 /* ── TABLE ── */
 .table-wrap { overflow-x:auto; }
 table.data-table { width:100%; border-collapse:collapse; font-size:16px; }
@@ -1177,6 +1228,11 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
       <div class="card" id="kpi-card" style="margin-bottom:18px;">
         <h2>Year at a glance</h2>
         <div id="kpi-results"></div>
+      </div>
+
+      <div class="card" id="client-sales-card" style="margin-bottom:18px;">
+        <h2>Sales by client</h2>
+        <div id="client-sales"></div>
       </div>
 
       <div class="card" id="onboarding-tracking-card" style="margin-bottom:18px;display:none;">
@@ -3425,7 +3481,7 @@ function kpiEnrollments(){
       const key = `${person}|${code.toLowerCase() || (start ? +start : s.id)}`;
       if (seen.has(key)) return;
       seen.add(key);
-      out.push({ person, code:code.toLowerCase(), start, course:kpiCourse(type) || 'Course not set', client:client || 'No client' });
+      out.push({ person, code:code.toLowerCase(), name:code, start, course:kpiCourse(type) || 'Course not set', client:client || 'No client' });
     };
     const courses = coursesForStudent(s);
     if (!courses.length) return add(own(f, 'LegacyCourseCode') || String(fieldVal(f, 'Course')), ownStart, ownType, ownClient);
@@ -3434,10 +3490,11 @@ function kpiEnrollments(){
   });
   return out;
 }
-function kpiSales(list){
-  const clients = new Map(), missing = new Map(), billed = new Set();
-  let total = 0;
-  list.forEach(e => {
+// Adds to each enrollment its client's label on the price list, and what it is
+// billed. A flat price for a class goes on the first enrollment in that class.
+function kpiPriced(list){
+  const billed = new Set();
+  return list.map(e => {
     const p = (kpi.prices || []).find(p => p.course === e.course && kpiClientMatches(e.client, p.words)
       && (!p.from || e.start >= p.from) && (!p.to || e.start <= p.to));
     const label = p ? p.label : ((kpi.prices || []).find(x => kpiClientMatches(e.client, x.words)) || {}).label || e.client;
@@ -3447,13 +3504,148 @@ function kpiSales(list){
       if (billed.has(k)) amount = 0;
       billed.add(k);
     }
-    if (!p) { const k = `${label}, ${e.course}`; missing.set(k, (missing.get(k) || 0) + 1); }
-    const row = clients.get(label) || { label, count:0, sales:0, unpriced:0 };
-    row.count++; row.sales += amount; if (!p) row.unpriced++;
-    clients.set(label, row);
-    total += amount;
+    return { ...e, label, amount, priced:!!p };
   });
-  return { total, missing:[...missing], clients:[...clients.values()].sort((a,b) => b.sales - a.sales || b.count - a.count) };
+}
+function kpiSales(list){
+  const missing = new Map();
+  let total = 0;
+  kpiPriced(list).forEach(e => {
+    if (!e.priced) { const k = `${e.label}, ${e.course}`; missing.set(k, (missing.get(k) || 0) + 1); }
+    total += e.amount;
+  });
+  return { total, missing:[...missing] };
+}
+
+// ── SALES BY CLIENT ─────────────────────────────
+// The same estimate as the Sales card, split by client and by the month or year
+// a class starts. year is null until someone picks one: it then shows the
+// latest year with sales. '' means all years, or the whole year.
+const clientSales = { year:null, month:'', order:'high', find:'', open:new Set() };
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+// A client keeps one color everywhere: its place on the price list picks it, so
+// add new clients at the bottom of the list. Anyone not on the list is gray.
+const CLIENT_COLORS = ['201,211,224','34,211,238','255,157,66','94,224,138','255,139,216','255,207,51','143,168,255','224,176,138','45,212,191','197,139,255','77,155,255','255,111,145','190,242,80'];
+function csColor(label){
+  const labels = [...new Set(kpi.prices.map(p => p.label))].filter(l => !/^(retake|not billed)$/i.test(l)), i = labels.indexOf(label);
+  return i < 0 ? '138,148,163' : CLIENT_COLORS[i % CLIENT_COLORS.length];
+}
+const csSum = list => list.reduce((a,e) => a + e.amount, 0);
+const csShort = v => v >= 1000 ? `$${(v / 1000).toFixed(v < 9950 ? 1 : 0).replace(/\.0$/, '')}k` : usd(v);
+const csCount = (x, one, many) => `${x.toLocaleString('en-US')} ${x === 1 ? one : many}`;
+const csClasses = list => new Set(list.map(e => e.code || +e.start)).size;
+
+function clientSalesDetail(rows){
+  const group = (key, make) => [...rows.reduce((m, e) => {
+    const k = key(e), g = m.get(k) || { ...make(e), list:[] };
+    g.list.push(e);
+    return m.set(k, g);
+  }, new Map()).values()];
+  const money = g => g.list.some(e => e.priced) ? usd(csSum(g.list)) : 'No price';
+  const classes = group(e => `${e.code || +e.start}|${e.course}`, e => ({ name:e.name || 'No class number', course:e.course, start:e.start })).sort((a,b) => a.start - b.start);
+  // SC Works offices and different spellings share one client, so show each name.
+  const names = group(e => e.client.toLowerCase().replace(/[^a-z0-9]/g, ''), e => ({ client:e.client })).sort((a,b) => csSum(b.list) - csSum(a.list));
+  const tile = (name, g, ...lines) => svyEl('div', { className:'cs-class' }, svyEl('b', {}, svyEl('span', { textContent:name }), svyEl('span', { textContent:money(g) })), ...lines.map(textContent => svyEl('div', { textContent })));
+  const students = g => csCount(g.list.length, 'student', 'students');
+  return [svyEl('div', { className:'cs-classes' }, ...classes.map(c => tile(c.name, c, `${c.course}, ${students(c)}`, `Started ${formatDateWithYear(c.start)}`))),
+    ...(names.length > 1 ? [svyEl('p', { className:'svy-note', textContent:'By name on the student records' }), svyEl('div', { className:'cs-classes' }, ...names.map(g => tile(g.client, g, students(g))))] : [])];
+}
+
+// all: every enrollment, or null while the students are still loading.
+function renderClientSales(all, waiting){
+  const box = document.getElementById('client-sales'), cs = clientSales;
+  if (!all || kpi.priceState !== 'ready') return box.replaceChildren(svyEl('div', { className:'empty-state', textContent:waiting }));
+  const today = todayDateOnly(), byYear = new Map();
+  all.filter(e => e.start && e.start <= today).forEach(e => { const y = e.start.getFullYear(); byYear.set(y, [...(byYear.get(y) || []), e]); });
+  // Each year is priced on its own, as on the Sales card, so the totals agree.
+  const priced = new Map([...byYear].sort((a,b) => b[0] - a[0]).map(([y, list]) => [y, kpiPriced(list)]));
+  const years = [...priced.keys()].filter(y => priced.get(y).some(e => e.priced)), bare = [...priced.keys()].filter(y => !years.includes(y));
+  if (!years.length) return box.replaceChildren(svyEl('div', { className:'empty-state', textContent:'The price list has no prices that fit any class yet.' }));
+  if (cs.year === null || (cs.year !== '' && !years.includes(cs.year))) cs.year = years[0];
+
+  const everyYear = cs.year === '', everyone = (everyYear ? years : [cs.year]).flatMap(y => priced.get(y));
+  if (everyYear || !everyone.some(e => e.start.getMonth() === cs.month)) cs.month = '';
+  // The search looks at client names and the names on the student records, such
+  // as an SC Works office, and keeps every enrollment of the clients it finds.
+  const plain = t => t.toLowerCase().replace(/[^a-z0-9]/g, ''), find = plain(cs.find);
+  const found = new Set(everyone.filter(e => plain(e.label).includes(find) || plain(e.client).includes(find)).map(e => e.label));
+  const whole = everyone.filter(e => found.has(e.label));
+  const picked = cs.month !== '', inMonth = list => picked ? list.filter(e => e.start.getMonth() === cs.month) : list, rows = inMonth(whole);
+  // One bar per month of the chosen year, or per year.
+  const cols = everyYear ? [...years].reverse().map(y => ({ key:y, head:String(y), letter:`’${String(y).slice(2)}`, long:String(y), of:e => e.start.getFullYear() === y }))
+    : MONTHS.map((m,i) => ({ key:i, head:m.slice(0,3), letter:m[0], long:m, of:e => e.start.getMonth() === i }));
+  const when = everyYear ? 'all years' : picked ? `${MONTHS[cs.month]} ${cs.year}` : String(cs.year), total = csSum(rows), overall = csSum(inMonth(everyone));
+
+  // Redraws, then puts the keyboard back where it was.
+  const redraw = (change, focusId) => { Object.assign(cs, change); renderClientSales(all, waiting); document.getElementById(focusId)?.focus({ preventScroll:true }); };
+  const pressed = (b, on) => { b.setAttribute('aria-pressed', on); return b; };
+  const pill = (y, text) => pressed(svyEl('button', { type:'button', id:`cs-year-${y || 'all'}`, textContent:text, onclick:() => redraw({ year:y, month:'' }, `cs-year-${y || 'all'}`) }), cs.year === y);
+
+  // Ranks and shares are worked out before the search, so they don't change with it.
+  const clients = [...new Set(inMonth(everyone).map(e => e.label))].map(label => {
+    const list = inMonth(everyone).filter(e => e.label === label);
+    return { label, list, all:everyone.filter(e => e.label === label), sales:csSum(list), unpriced:!list.some(e => e.priced) };
+  }).sort((a,b) => b.sales - a.sales || a.label.localeCompare(b.label));
+  const paid = clients.filter(c => c.sales > 0).map((c,i) => ({ ...c, rank:i + 1 })).filter(c => found.has(c.label)), free = clients.filter(c => !c.sales && !c.unpriced && found.has(c.label));
+  if (cs.order === 'low') paid.reverse();
+  if (cs.order === 'name') paid.sort((a,b) => a.label.localeCompare(b.label));
+
+  // Each bar is stacked by client, biggest client of the year at the bottom.
+  const stack = [...new Set(whole.map(e => e.label))].map(l => [l, csSum(whole.filter(e => e.label === l))]).sort((a,b) => a[1] - b[1]).map(x => x[0]);
+  const colSums = cols.map(c => csSum(whole.filter(c.of))), most = Math.max(1, ...colSums);
+  const chart = svyEl('div', { className:'cs-chart' },
+    svyEl('div', { className:'cs-total' }, svyEl('b', { textContent:usd(total) }), `in ${when}${find ? `, ${csCount(paid.length, 'client', 'clients')} matching “${cs.find.trim()}”` : ''}`,
+      picked ? svyEl('button', { type:'button', textContent:'Show the whole year', onclick:() => redraw({ month:'' }, `cs-col-${cs.month}`) }) : null),
+    svyEl('div', { className:'cs-cols' + (picked ? ' picked' : '') }, ...cols.map((c,i) => {
+      const v = colSums[i], b = svyEl('button', { type:'button', id:`cs-col-${c.key}`, disabled:!whole.some(c.of), title:`${c.long}: ${usd(v)}`,
+        onclick:() => redraw(everyYear ? { year:c.key } : { month:cs.month === c.key ? '' : c.key }, everyYear ? `cs-year-${c.key}` : `cs-col-${c.key}`) },
+        v ? csShort(v) : '', svyEl('i', { style:`height:${v ? Math.max(3, Math.round(150 * v / most)) : 2}px` }, ...stack.map(l => [l, csSum(whole.filter(e => e.label === l && c.of(e)))]).filter(x => x[1])
+          .map(([l, x]) => svyEl('s', { title:`${l}, ${c.long}: ${usd(x)}`, style:`height:${100 * x / v}%;background:rgb(${csColor(l)})` }))), c.head);
+      b.setAttribute('aria-label', `${c.long}, ${usd(v)}`);
+      return pressed(b, picked && cs.month === c.key);
+    })));
+
+  const cards = paid.map((c,i) => {
+    const open = cs.open.has(c.label), sums = cols.map(k => csSum(c.all.filter(k.of))), top = Math.max(...sums), best = cols[sums.indexOf(top)], share = 100 * c.sales / overall;
+    const more = svyEl('button', { type:'button', className:'cs-more', id:`cs-more-${c.rank}`, textContent:open ? 'Hide classes' : 'See classes',
+      onclick:() => { open ? cs.open.delete(c.label) : cs.open.add(c.label); redraw({}, `cs-more-${c.rank}`); } });
+    more.setAttribute('aria-expanded', open);
+    more.setAttribute('aria-label', `${more.textContent}, ${c.label}`);
+    const mini = svyEl('div', { className:'cs-mini' }, ...cols.map((k,j) => svyEl('div', { title:`${k.long}: ${usd(sums[j])}`, className:picked ? (k.key === cs.month ? 'on' : 'dim') : '' },
+      svyEl('i', { style:`height:${sums[j] ? Math.max(3, Math.round(46 * sums[j] / top)) : 1}px` }), k.letter)));
+    mini.setAttribute('role', 'img');
+    mini.setAttribute('aria-label', cols.map((k,j) => sums[j] ? `${k.long} ${usd(sums[j])}` : '').filter(Boolean).join(', '));
+    return svyEl('div', { className:'cs-card' + (c.rank === 1 ? ' top' : '') + (open ? ' open' : ''), style:`--c:rgb(${csColor(c.label)});--glow:${csColor(c.label)}` },
+      svyEl('div', { className:'cs-name' }, svyEl('span', { textContent:c.rank }), c.label),
+      svyEl('div', { className:'cs-money', textContent:usd(c.sales) }),
+      svyEl('div', { className:'cs-meter' }, svyEl('i', { style:`width:${Math.max(1, share)}%` })),
+      svyEl('div', { className:'cs-share', textContent:`${share < 1 ? 'Under 1' : Math.round(share)}% of sales in ${when}` }), mini,
+      svyEl('p', { className:'cs-info', textContent:`${csCount(c.list.length, 'enrollment', 'enrollments')} in ${csCount(csClasses(c.list), 'class', 'classes')}. ` + (picked ? `${usd(csSum(c.all))} for all of ${cs.year}.` : `Best ${everyYear ? 'year' : 'month'}: ${best.long}, ${usd(top)}.`) }),
+      ...(open ? clientSalesDetail(c.list) : []), more);
+  });
+
+  const missing = new Map();
+  rows.filter(e => !e.priced).forEach(e => { const k = `${e.label}, ${e.course}`; missing.set(k, (missing.get(k) || 0) + 1); });
+  const span = bare.length > 1 ? `${Math.min(...bare)} to ${Math.max(...bare)}` : String(bare[0]);
+  const note = textContent => svyEl('p', { className:'svy-note', style:'margin-top:12px', textContent });
+  const search = svyEl('input', { type:'search', id:'cs-find', placeholder:'Search clients', value:cs.find, autocomplete:'off',
+    oninput:() => { cs.find = search.value; renderClientSales(all, waiting); } });
+  search.setAttribute('aria-label', 'Search clients');
+  // Keep the box someone is typing in, so it never loses their place.
+  const typing = document.activeElement?.id === 'cs-find' && document.activeElement.closest('.cs-bar');
+  const parts = [
+    typing || svyEl('div', { className:'cs-bar' }, svyEl('div', { className:'cs-pills' }, ...years.map(y => pill(y, String(y))), pill('', 'All years')), svyEl('div', { className:'cs-find' }, search),
+      svySelect('cs-order', 'Order', [['high','Highest sales first'],['low','Lowest sales first'],['name','Client name']], cs.order, order => redraw({ order }, 'cs-order'))),
+    note(everyYear ? 'Select a year to see its months.' : 'Select a month to rank the clients by it.'), chart,
+    cards.length ? svyEl('div', { className:'cs-grid' }, ...cards) : svyEl('div', { className:'empty-state', textContent:find ? `No sales for a client matching “${cs.find.trim()}” in ${when}.` : `No sales in ${when}.` }),
+    free.length ? note(`No charge: ${free.map(c => `${c.label} (${csCount(c.list.length, 'enrollment', 'enrollments')})`).join(', ')}.`) : null,
+    missing.size ? note(`No price on the list for: ${[...missing].map(([k,c]) => `${k} (${c})`).join('; ')}.`) : null,
+    note('Sales is estimated tuition: students times the price for their client and course, in the month the class starts. Withdrawn students, exam fees and books are left out, so it will not match QuickBooks exactly.'
+      + (bare.length ? ` ${span} ${bare.length > 1 ? 'are' : 'is'} not shown because the price list has no prices that fit those classes.` : '')),
+  ].filter(Boolean);
+  if (!typing) return box.replaceChildren(...parts);
+  while (typing.nextSibling) typing.nextSibling.remove();
+  typing.after(...parts.slice(1));
 }
 
 function renderKpis(){
@@ -3496,19 +3688,12 @@ function renderKpis(){
 
   const parts = [svyEl('div', { style:'max-width:160px' }, svySelect('kpi-year', 'Year', years.map(y => [String(y), String(y)]), String(kpi.year), v => { kpi.year = Number(v); renderKpis(); })),
     svyEl('div', { className:'kpi-grid' }, surveys, students, money)];
-  if (list.length) {
-    const open = !!box.querySelector('details')?.open;
-    parts.push(svyEl('details', { className:'svy-tablewrap', open }, svyEl('summary', { textContent:'Show by client' }),
-      svyTable([['Client'], ['Class enrollments',1], ...(priced ? [['Sales',1]] : [])],
-        sales.clients.map(c => [c.label, String(c.count), ...(priced ? [c.unpriced === c.count ? 'No price' : usd(c.sales)] : [])])),
-      priced && left ? svyEl('p', { className:'svy-note', style:'margin-top:10px', textContent:`No price on the list for: ${sales.missing.map(([k,c]) => `${k} (${c})`).join('; ')}.` }) : null,
-      svyEl('p', { className:'svy-note', style:'margin-top:10px', textContent:'Students enrolled counts each student once a year. This table counts them once for each class they took. Classes count in the year they start, and withdrawn students are left out.'
-        + (priced ? ' Sales is students times the price for their client and course. It leaves out exam fees and books, so it will not match QuickBooks exactly.' : '')
-        + (undated ? ` ${n(undated, 'student record')} with no class date ${undated === 1 ? 'is' : 'are'} not counted in any year.` : '')
-        + (_studentFieldMap?.status ? '' : ' The status column could not be read, so withdrawn students may be included.') })));
-  }
+  if (list.length) parts.push(svyEl('p', { className:'svy-note', textContent:'Students enrolled counts each student once a year. Classes count in the year they start, and withdrawn students are left out.'
+    + (undated ? ` ${n(undated, 'student record')} with no class date ${undated === 1 ? 'is' : 'are'} not counted in any year.` : '')
+    + (_studentFieldMap?.status ? '' : ' The status column could not be read, so withdrawn students may be included.') }));
   if (kpi.priceUrl && kpi.priceState === 'ready') parts.push(svyEl('a', { className:'view-link', href:kpi.priceUrl, target:'_blank', rel:'noopener', textContent:'Edit prices and goals →' }));
   box.replaceChildren(...parts);
+  renderClientSales(kpi.students === 'ready' ? all : null, why || wait);
 }
 
 // ── INSTRUCTOR PROFILES ─────────────────────────
