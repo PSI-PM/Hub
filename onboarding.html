@@ -177,7 +177,7 @@ const TEMPLATE = [
 ['1.1','Confirm the PMP is active and list any PMI ATP Instructor credentials already held','Scott','Before the offer','','Proof is on file'],
 ['1.2','Agree on the courses they will teach and a target first class','Scott','Before the MOU is sent','','Both are entered in the instructor’s details'],
 ['1.3','Name one onboarding lead','Scott','Before the MOU is sent','','The lead has accepted and can open this checklist'],
-['1.4','Send the MOU and file the signed copy','Scott','Before the start date','start-1b','Both signatures are on file'],
+['1.4','Send the MOU and file the signed copy','Scott','Before the start date','start-1b','Both signatures are on file in their Agreements folder in Instructor Information'],
 ['1.5','Collect legal name, phone, mailing address, PMI account email and availability','Onboarding lead','1 business day after signing','signed+1b','Nothing is missing for Stage 2 or 3'],
 ['1.6','Collect proof of professional liability insurance, where the MOU requires it','Onboarding lead','Before the first class they lead','lead-1b','Proof is on file'],
 ['2.1','Create the PSIPM email and Microsoft account','Scott*','2 business days after signing','signed+2b','They have sent an email from it'],
@@ -188,7 +188,7 @@ const TEMPLATE = [
 ['2.6','List them as an instructor in the PSIPM LMS','Scott','Before the start date','start-1b','They can open Class Report, Students and Messages'],
 ['2.7','Give access to the PSI PM SharePoint, including class records and instructor files','Scott*','Before the start date','start-1b','They can open the slides, email templates and class records'],
 ['2.8','Share the PSIPM Class Schedule calendar','Scott*','Before the start date','start-1b','They can see upcoming classes'],
-['2.9','Add them to team emails, chats and recurring meetings, and introduce them to the team','Onboarding lead','Start date','start+0b','They received the introduction at their PSIPM address'],
+['2.9','Add them to the PSI Project Management team in Teams, team emails and recurring meetings, and introduce them to the team','Onboarding lead','Start date','start+0b','They received the introduction at their PSIPM address'],
 ['2.10','Set up their own computer, microphone, speakers, second monitor, desktop PowerPoint and Outlook signature','Instructor','Start date','start+0b','The equipment worked in the Teams test, and slide videos play without stalling'],
 ['2.11','Hold an access call and open every system together','Onboarding lead','Start date','start+0b','Steps 2.1 to 2.10 are all marked Done',{requires:'2.1-2.10'}],
 ['2.12','Complete the tools training: read How to use each tool in the guide and do the practice tasks','Instructor','2 weeks after the start date','start+14d','Every practice task in the guide is finished'],
@@ -201,13 +201,13 @@ const TEMPLATE = [
 ['4.3','Read the slide Read Me and open the current slides from SharePoint','Instructor','Before the first observation','observe-1b','The slides, videos and PSI Live run on their computer'],
 ['4.4','Observe one full class for each course they will teach, or the other instructor’s half of a shared class','Instructor','Before leading that course','lead-1b','Each observed class is listed in the instructor’s details'],
 ['4.5','Practice the class paperwork on a sample class: setup, student emails, attendance and close-out','Onboarding lead and instructor','3 weeks before the first class they lead','lead-21d','They have done each task once themselves'],
-['4.6','Send hours and observed classes to Amber','Instructor','First week of the following month','','Amber has confirmed receipt'],
+['4.6','Submit hours and observed classes as an Instructor Pay Request in Teams Approvals','Instructor','First week of the following month','','Amber and Scott have approved the request'],
 ['4.7','Rehearse the first lesson aloud with the slides, videos and PSI Live, and send the instructor introduction slide to Scott','Instructor','1 week before the first class they lead','lead-7d','The rehearsal ran without problems and Scott has the slide'],
 ['5.1','Confirm the class, the dates and who will observe','Scott','4 weeks before class','lead-28d','The instructor has accepted in writing'],
 ['5.2','Set up the class together: Hub record, roster, LMS and Teams link','Onboarding lead and instructor','2 weeks before class','lead-14d','The instructor can open all four'],
 ['5.3','Open every slide link, video and poll for the class','Instructor','2 weeks before class','lead-14d','Anything missing has been reported and fixed'],
 ['5.4','Check for partner rules and extra paperwork','Onboarding lead','2 weeks before class','lead-14d','The instructor has the partner contact and forms'],
-['5.5','Send the welcome email with the Teams link','Instructor','1 week before class','lead-7d','Every student on the roster was included, and Scott has the names of anyone silent by the day before'],
+['5.5','Send the course welcome email, then the Teams invite separately','Instructor','1 week before class','lead-7d','Every student on the roster was included, and Scott has the names of anyone silent by the day before'],
 ['5.6','Send the Student Workbook instructions','Instructor','2 to 3 days before class','lead-3d','Sent to every student'],
 ['5.7','Observe the instructor leading and check in after day one','Scott or designee','During class','end+0d','Observation notes are written'],
 ['5.8','Record attendance','Instructor','Every class day','end+0d','The onboarding lead has checked it after day one'],
@@ -215,14 +215,14 @@ const TEMPLATE = [
 ['6.1','Have students complete the survey and the PMI knowledge check','Instructor','Last class day','end+0d','Every student has been asked, and gaps are listed'],
 ['6.2','Finish attendance, then check the transcripts, audit forms and certificates','Instructor','2 business days after class','end+2b','The onboarding lead has checked the class record'],
 ['6.3','Go over the observation notes and survey results','Scott or designee','1 week after class','end+7d','They are cleared to teach alone, or a second observation is booked'],
-['6.4','Pay for the class','Amber','1 week after class, once the class record is complete and revenue is received','end+7d','The instructor confirms the money arrived'],
+['6.4','Pay for the class once the pay request is approved','Amber','1 week after class, once the class record is complete and revenue is received','end+7d','The instructor confirms the money arrived'],
 ['6.5','Hold a 30-day check-in','Onboarding lead','30 days after the start date','start+30d','Every overdue step has a new date'],
 ['6.6','Hold a 90-day check-in and close this checklist','Scott','90 days after the start date','start+90d','Every step is Done or Does not apply',{requires:'all'}],
 ['6.7','Add anything that was missed to the master checklist','Onboarding lead','Same day as 6.6','start+90d','The master is updated for the next hire'],
 ];
 const ADMIN_STAGES = {1:'Before the start date',2:'Accounts and access',3:'Learn the work',4:'Compliance files',5:'Partnership outreach',6:'Reviews'};
 const ADMIN_TEMPLATE = [
-['1.1','Get the signed Statement of Work on file, with the effective date','Scott','3 business days before the start date','start-3b','The signed copy is in their SharePoint folder'],
+['1.1','Get the signed Statement of Work on file, with the effective date','Scott','3 business days before the start date','start-3b','The signed copy is in their Agreements folder in Instructor Information'],
 ['1.2','Decide whether the position is a contractor or an employee, and tell Amber','Scott','3 business days before the start date','start-3b','Amber knows which tax forms to collect'],
 ['1.3','Name one onboarding lead','Scott','3 business days before the start date','start-3b','The lead has accepted and can open this checklist'],
 ['1.4','Collect legal name, phone and mailing address','Onboarding lead','2 business days before the start date','start-2b','Amber has what is needed to set up pay'],
@@ -236,7 +236,7 @@ const ADMIN_TEMPLATE = [
 ['2.7','Give administrator access to the LMS','Amy*','Before the start date','start-1b','They can find a student and create a test account'],
 ['2.8','Give their own login to the PMI partner account','Scott*','First working day','start+0b','They can open the toolkit and renewal pages'],
 ['2.9','Set up the payment method for PMI Student Toolkits','Amber*','First working day','start+0b','They know which method to use, the limit and where receipts go'],
-['2.10','Set up Teams and calendars, add them to team chats and meetings, and introduce them to the team','Onboarding lead','First working day','start+0b','They have joined a test call and received the introduction'],
+['2.10','Add them to the PSI Project Management team in Teams, with Operations as their main channel, set up calendars and meetings, and introduce them to the team','Onboarding lead','First working day','start+0b','They have joined a test call and received the introduction'],
 ['2.11','Hold an access call and open every system together','Onboarding lead','First working day','start+0b','Steps 2.1 to 2.10 are all marked Done',{requires:'2.1-2.10'}],
 ['3.1','Read the staff onboarding guide and the Statement of Work','Team member','2 business days after the start date','start+2b','Questions are written down for the first-week call'],
 ['3.2','Agree what the shared inbox covers, which messages to pass on and which replies to reuse','Scott','3 business days after the start date','start+3b','The list is written down and saved in SharePoint'],
@@ -244,7 +244,7 @@ const ADMIN_TEMPLATE = [
 ['3.4','Set up the toolkit log: student, course, date and cost','Team member','1 week after the start date','start+5b','Scott and Amber can open it in SharePoint'],
 ['3.5','Do the practice tasks in the guide','Team member','1 week after the start date','start+5b','Every practice task is finished'],
 ['3.6','Hold the first-week call','Scott','1 week after the start date','start+5b','Questions are answered and the work for the month is agreed'],
-['3.7','Take over the inbox, enrollments and toolkit purchases','Scott and team member','2 weeks after the start date','start+10b','The team knows who handles these now, and nothing is waiting with the previous person'],
+['3.7','Take over the inbox, enrollments, rosters, the PMI account and toolkit purchases','Scott and team member','2 weeks after the start date','start+10b','The team knows who handles these now, and nothing is waiting with the previous person'],
 ['4.1','Hand over the PMI partner renewal file and the South Carolina license file','Scott','2 weeks after the start date','start+10b','They can open both files and know who the outside contacts are'],
 ['4.2','Confirm both renewal dates and set reminders 90, 60 and 30 days ahead','Team member','3 weeks after the start date','start+21d','Both dates are under Important dates on the Hub'],
 ['4.3','List what each file still needs','Team member','30 days after the start date','start+30d','Scott has the list, with a date for each missing item'],
@@ -262,7 +262,7 @@ const ADMIN_TEMPLATE = [
 ];
 const SOCIAL_STAGES = {1:'Before the start date',2:'Accounts and access',3:'Learn the work',4:'Start posting',5:'More accounts',6:'Reviews'};
 const SOCIAL_TEMPLATE = [
-['1.1','Get the signed position document on file, with the effective date','Scott','3 business days before the start date','start-3b','The signed copy is in their SharePoint folder'],
+['1.1','Get the signed position document on file, with the effective date','Scott','3 business days before the start date','start-3b','The signed copy is in their Agreements folder in Instructor Information'],
 ['1.2','Decide whether the position is a contractor or an employee, and tell Amber','Scott','3 business days before the start date','start-3b','Amber knows which tax forms to collect'],
 ['1.3','Name one onboarding lead','Scott','3 business days before the start date','start-3b','The lead has accepted and can open this checklist'],
 ['1.4','Collect legal name, phone and mailing address','Onboarding lead','2 business days before the start date','start-2b','Amber has what is needed to set up pay'],
@@ -277,7 +277,7 @@ const SOCIAL_TEMPLATE = [
 ['2.8','Invite them to the X (Twitter) account as a contributor','Scott','Before the start date','start-1b','They have accepted and can open the account'],
 ['2.9','Add them to PSI’s Canva team','Scott','Before the start date','start-1b','They can open the PSI PM brand kit'],
 ['2.10','Check that PSI controls every social account, and list any others in PSI’s name','Scott','First working day','start+0b','Scott is the main administrator of each one, the recovery email belongs to PSI, and two-step sign-in is on'],
-['2.11','Set up Teams and calendars, add them to team chats and meetings, and introduce them to the team','Onboarding lead','First working day','start+0b','They have joined a test call and received the introduction'],
+['2.11','Add them to the PSI Project Management team in Teams, with Marketing as their main channel, set up calendars and meetings, and introduce them to the team','Onboarding lead','First working day','start+0b','They have joined a test call and received the introduction'],
 ['2.12','Hold an access call and open every account together','Onboarding lead','First working day','start+0b','Steps 2.1 to 2.11 are all marked Done',{requires:'2.1-2.11'}],
 ['3.1','Share the current logo, brand colors, course flyers, class schedule and company booklet','Scott','First working day','start+0b','They are all in the Marketing folder, and old versions are marked'],
 ['3.2','Read the staff onboarding guide and the position document','Team member','2 business days after the start date','start+2b','Questions are written down for the first-week call'],
@@ -287,7 +287,7 @@ const SOCIAL_TEMPLATE = [
 ['3.6','Do the practice tasks in the guide','Team member','1 week after the start date','start+5b','Every practice task is finished'],
 ['3.7','Hold the first-week call','Scott','1 week after the start date','start+5b','Questions are answered and the work for the month is agreed'],
 ['4.1','Agree on topics, how often to post, who approves and how quickly','Scott and team member','1 week after the start date','start+5b','It is written at the top of the content calendar'],
-['4.2','Plan the first month in the content calendar','Team member','2 weeks after the start date','start+10b','Scott has approved the calendar'],
+['4.2','Plan the first month in the Content Calendar plan in the Marketing channel','Team member','2 weeks after the start date','start+10b','Scott has approved the calendar'],
 ['4.3','Update the logo, description and website link on every account','Team member','2 weeks after the start date','start+10b','All accounts match, and Scott approved the wording'],
 ['4.4','Publish the first approved LinkedIn post','Team member','2 weeks after the start date','start+10b','The post is live and its link is in the calendar'],
 ['4.5','Keep up two to three LinkedIn posts a week for four weeks','Team member','4 weeks after 4.4','4.4+28d','The calendar shows at least eight posts, within the monthly hours'],
@@ -300,6 +300,44 @@ const SOCIAL_TEMPLATE = [
 ['6.4','Hold the 90-day review and close this checklist','Scott','90 days after the start date','start+90d','Every step is Done or Does not apply',{requires:'all'}],
 ['6.5','Add anything that was missed to the master checklist','Onboarding lead','Same day as the 90-day review','start+90d','The master is updated for the next person in this position'],
 ];
+/* Wording updates for checklists already saved in SharePoint (Dec 29, 2026: the PSI Project Management team
+   in Teams, Instructor Pay Requests in Teams Approvals, separate course welcome emails, Agreements folders).
+   A step is offered a change only where the field still reads exactly as it did, so hand edits are never
+   overwritten, and statuses, dates, notes and who did what are never touched. [field, old wording, new wording] */
+const WORDING_UPDATES = [
+  ['doneWhen','Both signatures are on file','Both signatures are on file in their Agreements folder in Instructor Information'],
+  ['doneWhen','The signed copy is in their SharePoint folder','The signed copy is in their Agreements folder in Instructor Information'],
+  ['title','Add them to team emails, chats and recurring meetings, and introduce them to the team','Add them to the PSI Project Management team in Teams, team emails and recurring meetings, and introduce them to the team'],
+  ['title','Add him to team emails, chats and recurring meetings, and introduce him','Add him to the PSI Project Management team in Teams, team emails and recurring meetings, and introduce him'],
+  ['title','Add her to team emails, chats and recurring meetings, and introduce her','Add her to the PSI Project Management team in Teams, team emails and recurring meetings, and introduce her'],
+  ['title','Send hours and observed classes to Amber','Submit hours and observed classes as an Instructor Pay Request in Teams Approvals'],
+  ['doneWhen','Amber has confirmed receipt','Amber and Scott have approved the request'],
+  ['title','Send the welcome email with the Teams link','Send the course welcome email, then the Teams invite separately'],
+  ['title','Send the welcome email with the Teams link and both instructors’ names','Send the course welcome email with both instructors’ names, then the Teams invite separately'],
+  ['title','Pay for the class','Pay for the class once the pay request is approved'],
+  ['title','Pay both instructors for the class','Pay both instructors once their pay requests are approved'],
+  ['title','Take over the inbox, enrollments and toolkit purchases','Take over the inbox, enrollments, rosters, the PMI account and toolkit purchases'],
+  ['title','Plan the first month in the content calendar','Plan the first month in the Content Calendar plan in the Marketing channel'],
+];
+// Staff steps that set up Teams name the channel for the position.
+const TEAMS_STAFF_OLD='Set up Teams and calendars, add them to team chats and meetings, and introduce them to the team';
+const teamsStaffNew=pos=>`Add them to the PSI Project Management team in Teams, with ${pos.key==='social'?'Marketing':'Operations'} as their main channel, set up calendars and meetings, and introduce them to the team`;
+function pendingWording(){
+  const out=[];
+  for(const s of steps){
+    const p=people.find(x=>x.id===s.person), pos=p?positionOf(p):POSITIONS.find(x=>x.master===s.person);
+    if(!pos) continue;
+    for(const [field,from,to] of WORDING_UPDATES) if((s[field]??'')===from) out.push({s,field,to});
+    if(isStaff(pos)&&s.title===TEAMS_STAFF_OLD) out.push({s,field:'title',to:teamsStaffNew(pos)});
+  }
+  return out;
+}
+async function applyWording(button){
+  const list=pendingWording(); if(!list.length) return;
+  button.disabled=true; let done=0;
+  for(const {s,field,to} of list){ await store.patchStep(s.id,{[field]:to}); s[field]=to; done++; button.textContent=`Updating ${done} of ${list.length}`; }
+  render(); toast(`${done} changes saved`);
+}
 /* One entry for each position. A person's position is saved in the Courses column, because
    staff do not teach. Anyone whose Courses value is not a staff position is an instructor.
    master is the InstructorId that marks the position's master steps. */
@@ -519,6 +557,7 @@ function homePage(){
   due=due.filter(d=>!ownerFilter||d.o===ownerFilter).sort((a,b)=>(a.s.due||'9').localeCompare(b.s.due||'9')||byNo(a.s,b.s));
   return `<div class="head"><div><h1>Onboarding</h1><p>${mgr?'One checklist for every new team member, with an owner and a due date on each step.':isViewer()?'Everyone’s onboarding progress. You can update the steps you own.':cards.length?'Your onboarding steps. Mark each one as you finish it.':'The onboarding steps you own. Select one to update it.'}</p></div>
     ${mgr?`<div class="acts"><button class="btn main" data-do="new">New team member</button><button class="btn" data-do="master">Master checklists</button><button class="btn" data-do="import">Import</button></div>`:''}</div>
+    ${mgr&&pendingWording().length?`<div class="gate">${pendingWording().length} wording updates are ready for the onboarding checklists: the Teams team, pay requests in Approvals and the Agreements folders. Statuses, dates and notes stay as they are. <button class="btn" data-do="wording">Apply updates</button></div>`:''}
     ${mgr&&missingMasters().length?`<div class="gate">The master checklist for ${missingMasters().map(x=>x.name).join(' and ')} is not in SharePoint yet. <button class="btn" data-do="masters">Add it now</button></div>`:''}
     ${cards.length?`<div class="people">${cards.map(card).join('')}</div>`:active.length?'':`<section class="panel"><p class="empty">${mgr?'No active checklists. Select New team member to start one.':'You have no onboarding steps. If you are new, ask your onboarding lead to check the email address on your checklist.'}</p></section>`}
     ${active.length?`<section class="panel"><div class="chips" style="justify-content:space-between"><h2 style="margin:0">${cards.length?'Overdue and due in the next two weeks':'Your open steps'}</h2>
@@ -690,7 +729,7 @@ async function setStatus(id,status){
 /* ── events ────────────────────────────────────── */
 const ACTIONS={
   home:()=>go('home'), master:()=>go('master'), new:()=>newDialog(),
-  position:b=>go('master',b.dataset.id), masters:async b=>{ b.disabled=true; await addMasters(b); render(); toast('Master checklists added'); }, import:importDialog, details:detailsDialog, add:()=>stepDialog(null),
+  position:b=>go('master',b.dataset.id), masters:async b=>{ b.disabled=true; await addMasters(b); render(); toast('Master checklists added'); }, wording:b=>applyWording(b), import:importDialog, details:detailsDialog, add:()=>stepDialog(null),
   open:b=>{ go('person',b.dataset.id); if(b.dataset.stage){ openStages=new Set([b.dataset.stage]); render(); document.querySelector('details[open]')?.scrollIntoView({block:'start'}); } },
   step:b=>stepDialog(steps.find(s=>s.id===b.dataset.id)), cancel:()=>$('dlg').close(), filter:b=>{ filter=b.dataset.id; render(); },
   drop:b=>{ const s=steps.find(x=>x.id===b.dataset.id); confirmDialog(`Remove step ${esc(s.no)}?`,view.page==='master'?'New checklists will no longer include it. Checklists already started keep it.':'To keep a record of the step, cancel and mark it Does not apply instead.','Remove step',async()=>{ await store.removeSteps([s.id]); steps=steps.filter(x=>x!==s); toast('Step removed'); }); },
