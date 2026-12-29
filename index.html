@@ -1377,14 +1377,18 @@ const ANNOUNCEMENTS = [
   }
 ];
 
+// In org chart order. Leave email or phone blank until the person has one.
 const CONTACTS = [
   { initials: "RM", name: "Roy Mathena", role: "Owner", email: "RoyM@psipm.com", phone: "864-915-7808" },
-  { initials: "JY", name: "Jerry Youngblood", role: "Senior Instructor", email: "JerryY@psipm.com", phone: "704-770-6413" },
   { initials: "SJ", name: "Scott Johnson", role: "Managing Director", email: "ScottJ@psipm.com", phone: "716-444-2205" },
+  { initials: "AJ", name: "Amber Johnson", role: "Director of Operations", email: "AmberJ@psipm.com", phone: "716-949-7759" },
+  { initials: "EM", name: "Emily Miller", role: "Administrative Manager", email: "", phone: "" },
+  { initials: "SH", name: "Sarah Hohensee", role: "Social Media Manager", email: "", phone: "" },
+  { initials: "JY", name: "Jerry Youngblood", role: "Senior Instructor", email: "JerryY@psipm.com", phone: "704-770-6413" },
   { initials: "WP", name: "Wanda Peery", role: "Instructor and Client Success Manager", email: "WandaP@psipm.com", phone: "864-270-9688" },
   { initials: "MP", name: "Marcia Porchia", role: "Instructor", email: "MarciaP@psipm.com", phone: "612-845-9936" },
   { initials: "AH", name: "Amy Hamilton", role: "Instructor", email: "AmyH@psipm.com", phone: "571-778-8450" },
-  { initials: "AJ", name: "Amber Johnson", role: "Director of Operations", email: "AmberJ@psipm.com", phone: "716-949-7759" }
+  { initials: "CB", name: "Curtis Brown", role: "Instructor", email: "", phone: "" }
 ];
 
 // Home tab quick links â the four destinations instructors reach for most.
@@ -1695,7 +1699,7 @@ function isInstructor(){
   const me = state.user.name || state.user.username || '';
   const email = signedInEmail();
   if (HOME_VIEW[email]) return HOME_VIEW[email] === 'instructor';
-  return CONTACTS.some(c => c.email.toLowerCase() === email && /instructor/i.test(c.role)) ||
+  return CONTACTS.some(c => c.email && c.email.toLowerCase() === email && /instructor/i.test(c.role)) ||
     state.courses.some(c => isMyClass(c.fields, me));
 }
 
@@ -1714,14 +1718,14 @@ function renderStaticSections(){
 
   // Contacts — one renderer for both directories (Home + Instructor Center)
   const contactRowHtml = (c, i) => {
-    const email = `<a href="mailto:${c.email}" style="color:var(--gray-500);font-size:14px;">${c.email}</a>`;
+    const email = c.email ? `<a href="mailto:${c.email}" style="color:var(--gray-500);font-size:14px;">${c.email}</a>` : '';
     const phone = c.phone
-      ? ` <span style="color:var(--gray-500);font-size:14px;">·</span> <a href="tel:+1${String(c.phone).replace(/\D/g,'')}" style="color:var(--gray-500);font-size:14px;white-space:nowrap;">${c.phone}</a>`
+      ? `${email ? ' <span style="color:var(--gray-500);font-size:14px;">·</span> ' : ''}<a href="tel:+1${String(c.phone).replace(/\D/g,'')}" style="color:var(--gray-500);font-size:14px;white-space:nowrap;">${c.phone}</a>`
       : '';
     return `
     <div class="person-row">
       <div class="avatar${i===0?'':' alt'}">${c.initials}</div>
-      <p><span class="name">${c.name}</span> — ${c.role}<br>${email}${phone}</p>
+      <p><span class="name">${c.name}</span> — ${c.role}${email || phone ? '<br>' + email + phone : ''}</p>
     </div>`;
   };
   const contactsList = document.getElementById('contacts-list');
