@@ -509,6 +509,14 @@ table.svy-table td.num, table.svy-table th.num { text-align:right; font-variant-
 .prof .links { display:flex; flex-wrap:wrap; gap:4px 16px; margin-top:8px; font-size:16px; }
 .prof .links a { color:var(--blue); font-weight:600; text-decoration:none; }
 .prof .links a:hover, .prof .links a:focus-visible { text-decoration:underline; }
+.prof .body { min-width:0; flex:1; }
+.prof .sec { margin-top:12px; font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--gray-500); }
+.prof .sec + .links { margin-top:4px; }
+.prof .status { display:inline-flex; align-items:center; gap:7px; margin-top:10px; padding:3px 12px; border-radius:14px; font-size:14px; font-weight:600;
+  color:var(--gray-400); background:rgba(122,176,208,0.12); border:0.5px solid var(--gray-400); }
+.prof .status::before { content:''; width:8px; height:8px; border-radius:50%; background:currentColor; flex:none; }
+.prof .status.ok { color:var(--green); background:var(--green-light); border-color:var(--green); }
+.prof .status.due { color:var(--yellow); background:var(--yellow-light); border-color:var(--yellow); }
 @media (max-width:760px) { .svy-filters, .svy-stats { grid-template-columns:1fr 1fr; } .svy-q { grid-template-columns:1fr 40px; gap:5px 10px; } .svy-q .svy-bar { grid-column:1 / -1; grid-row:2; } }
 
 /* ── MAIN ── */
@@ -1271,15 +1279,9 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
       </div>
       <div class="svy-tip" id="svy-tip" role="status"></div>
 
-      <div class="card pending" style="margin-bottom:18px;">
-        <h2>Instructor MOUs <span class="pending-tag">⏳ Ready to build</span></h2>
-        <div class="pending-body">
-          Section reserved. Once instructor MOUs live in a SharePoint document library, this can list each instructor's agreement with a direct link — same pattern as Training Records.
-        </div>
-      </div>
-
       <div class="card" id="profiles-card">
-        <h2>Instructor resumes and LinkedIn</h2>
+        <h2>Instructor and staff files <span class="badge">Roy, Amber, Scott and Emily only</span></h2>
+        <p style="font-size:16px;color:var(--gray-400);margin:-4px 0 14px;">Signed MOUs and SOWs, resume, LinkedIn and survey results for each person, opened straight from SharePoint.</p>
         <div id="instructor-profiles"></div>
       </div>
 
@@ -3880,9 +3882,11 @@ function renderKpis(){
 
 // ── INSTRUCTOR PROFILES ─────────────────────────
 // One card per row of the workbook in the Instructor Information library
-// (columns: Name, Role, LinkedIn, Folder, Resume file). With no resume file
-// named, the newest file in the person's folder with 'resume' or 'CV' in its
-// name is used. Never put profiles or links in this file: the code is public.
+// (columns: Name, Role, LinkedIn, Folder, Resume file, Agreement due). With no
+// resume file named, the newest file in the person's folder with 'resume' or
+// 'CV' in its name is used. Signed MOUs and SOWs sit in an 'Agreements' folder
+// inside the person's folder; survey results in a subfolder with 'survey' in its
+// name. Never put profiles, links or agreements in this file: the code is public.
 let profilesLoading = false;
 const drivePath = p => p.split('/').map(x => x.trim()).filter(Boolean).map(encodeURIComponent).join('/');
 
@@ -3893,17 +3897,59 @@ function linkedInUrl(text){
     return /(^|\.)linkedin\.com$/i.test(u.hostname) ? 'https://' + u.host + u.pathname : null;
   } catch { return null; }
 }
+// Reads an agreement's kind, year and signing from its file name, e.g.
+// "Jerry Youngblood MOU 2027 - signed Dec 28 2026.pdf" or
+// "Emily Miller Admin Manager SOW - signed by Emily Nov 4 2026.pdf".
+function parseAgreement(f){
+  const n = f.name.replace(/\.[a-z0-9]+$/i, '');
+  const kind = /\b(SOW|statement of work)\b/i.test(n) ? 'SOW' : /\b(MOU|memorandum)\b/i.test(n) ? 'MOU' : null;
+  if (!kind) return null;
+  const year = Number((n.match(/\b(?:MOU|SOW)\b\D{0,12}?(20\d\d)\b/i) || [])[1]) || null;
+  const sig = n.match(/\bsigned\b(?:\s+by\s+([A-Za-z]+))?(?:\s+only)?[\s,]*([A-Za-z]{3,9}\.?\s+\d{1,2},?\s+20\d\d)?/i);
+  const when = sig && sig[2] ? new Date(sig[2].replace(/[.,]/g, '')) : null;
+  return { file:f, kind, year, signed:!!sig, by:sig ? sig[1] || null : null,
+    when: when && !isNaN(when) ? when : null };
+}
+function agreementSortKey(a){
+  return [a.year || (a.when ? a.when.getFullYear() : 0), a.when ? a.when.getTime() : 0, a.file.lastModifiedDateTime];
+}
 async function findProfileFiles(root, p){
   if (!p.folder) return {};
-  const files = (await graphGetAll(`${root}:/${drivePath(p.folder)}:/children?$select=name,webUrl,lastModifiedDateTime,file`))
-    .filter(f => f.file).sort((a,b) => b.lastModifiedDateTime.localeCompare(a.lastModifiedDateTime));
-  const pdf = files.find(f => /linkedin/i.test(f.name));
-  if (!p.resume) return { pdf, resume: files.find(f => /(^|[^a-z])(resume|cv)(?![a-z])/i.test(f.name) && !/linkedin/i.test(f.name)) };
-  try { return { pdf, resume: await graphGet(`${root}:/${drivePath(p.folder + '/' + p.resume)}?$select=name,webUrl`) }; }
+  const items = (await graphGetAll(`${root}:/${drivePath(p.folder)}:/children?$select=id,name,webUrl,lastModifiedDateTime,file,folder`))
+    .sort((a,b) => b.lastModifiedDateTime.localeCompare(a.lastModifiedDateTime));
+  const files = items.filter(f => f.file), folders = items.filter(f => f.folder);
+  const out = { pdf: files.find(f => /linkedin/i.test(f.name)),
+    surveys: folders.find(f => /survey/i.test(f.name)),
+    agreementsFolder: folders.find(f => /^agreements?$/i.test(f.name.trim())) };
+  if (out.agreementsFolder) {
+    try {
+      const list = (await graphGetAll(`/drives/${CONFIG.instructorInfoDriveId}/items/${out.agreementsFolder.id}/children?$select=name,webUrl,lastModifiedDateTime,file`))
+        .filter(f => f.file).map(parseAgreement).filter(Boolean);
+      list.sort((a,b) => { const x = agreementSortKey(a), y = agreementSortKey(b);
+        return (y[0]-x[0]) || (y[1]-x[1]) || String(y[2]).localeCompare(String(x[2])); });
+      out.agreement = list[0] || null;
+    } catch(e){ console.error('Agreements failed:', p.name, e); out.agreementsFailed = true; }
+  }
+  if (!p.resume) return { ...out, resume: files.find(f => /(^|[^a-z])(resume|cv)(?![a-z])/i.test(f.name) && !/linkedin/i.test(f.name)) };
+  try { return { ...out, resume: await graphGet(`${root}:/${drivePath(p.folder + '/' + p.resume)}?$select=name,webUrl`) }; }
   catch(e){
     if (!/itemNotFound/i.test(e.message)) throw e;
-    return { pdf, missing:true };
+    return { ...out, missing:true };
   }
+}
+// The badge on a card: green once a signed agreement for the due year is filed,
+// amber while one is outstanding or only one side has signed, grey otherwise.
+function agreementStatus(p, f){
+  const a = f.agreement, due = p.due;
+  const day = d => d.toLocaleDateString('en-US', { month:'short', day:'numeric' });
+  if (f.agreementsFailed) return { cls:'due', text:"Couldn't open the Agreements folder" };
+  if (!a) return due ? { cls:'due', text:`${due} MOU not on file` } : { cls:'', text:'No signed MOU or SOW on file' };
+  const label = `${a.year ? a.year + ' ' : ''}${a.kind}`;
+  if (a.by) return { cls:'due', text:`${a.kind} signed by ${a.by} only` };
+  if (due && (a.year || 0) < due) return { cls:'due', text:`${due} MOU not back yet` };
+  if (due && a.signed) return { cls:'ok', text: a.when ? `${label} signed ${day(a.when)}` : `${label} signed` };
+  const yr = a.year || (a.when && a.when.getFullYear());
+  return { cls:'', text: yr ? `${a.kind} on file from ${yr}` : `${a.kind} on file` };
 }
 async function loadInstructorProfiles(){
   if (!hasLeadershipAccess() || profilesLoading) return;
@@ -3921,24 +3967,34 @@ async function loadInstructorProfiles(){
     const wb = XLSX.read(await res.arrayBuffer(), { type:'array' });
     const people = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { raw:false, defval:'' }).map(r => {
       const get = name => String(r[Object.keys(r).find(k => k.trim().toLowerCase() === name)] ?? '').trim();
-      return { name:get('name'), role:get('role'), linkedin:linkedInUrl(get('linkedin')), folder:get('folder'), resume:get('resume file') };
+      return { name:get('name'), role:get('role'), linkedin:linkedInUrl(get('linkedin')), folder:get('folder'), resume:get('resume file'),
+        due: Number((get('agreement due').match(/20\d\d/) || [])[0]) || null };
     }).filter(p => p.name);
     if (!people.length) return say('No one is on the profile list yet.', link(item.webUrl, 'Open the profile list'));
     const found = await Promise.allSettled(people.map(p => findProfileFiles(root, p)));
     const cards = people.map((p,i) => {
-      const f = found[i].value || {}, links = svyEl('div', { className:'links' });
-      if (found[i].status === 'rejected') console.error('Profile files failed:', p.name, found[i].reason);
-      if (f.resume) links.append(link(f.resume.webUrl, 'Resume'));
-      if (p.linkedin) links.append(link(p.linkedin, 'LinkedIn'));
-      if (!f.resume && f.pdf) links.append(link(f.pdf.webUrl, 'LinkedIn profile (PDF)'));
-      links.querySelectorAll('a').forEach(a => a.setAttribute('aria-label', `${a.textContent}, ${p.name}`));
-      const gaps = [found[i].status === 'rejected' ? "Couldn't open this person's folder" : f.missing ? 'The resume named in the profile list was not found' : !f.resume ? 'No resume on file' : '',
-        p.linkedin ? '' : 'No LinkedIn link'].filter(Boolean).join('. ');
+      const f = found[i].value || {}, failed = found[i].status === 'rejected';
+      if (failed) console.error('Profile files failed:', p.name, found[i].reason);
+      const agree = svyEl('div', { className:'links' }), prof = svyEl('div', { className:'links' });
+      if (f.agreement) agree.append(link(f.agreement.file.webUrl, `${f.agreement.year ? f.agreement.year + ' ' : ''}${f.agreement.kind}`));
+      if (f.agreementsFolder) agree.append(link(f.agreementsFolder.webUrl, 'All agreements'));
+      if (f.resume) prof.append(link(f.resume.webUrl, 'Resume'));
+      if (p.linkedin) prof.append(link(p.linkedin, 'LinkedIn'));
+      if (!f.resume && f.pdf) prof.append(link(f.pdf.webUrl, 'LinkedIn profile (PDF)'));
+      if (f.surveys) prof.append(link(f.surveys.webUrl, 'Surveys'));
+      [agree, prof].forEach(l => l.querySelectorAll('a').forEach(a => a.setAttribute('aria-label', `${a.textContent}, ${p.name}`)));
+      const st = p.folder && !failed ? agreementStatus(p, f) : null;
+      const gaps = [failed ? "Couldn't open this person's folder" : f.missing ? 'The resume named in the profile list was not found' : !f.resume && p.folder ? 'No resume on file' : '',
+        p.linkedin ? '' : 'No LinkedIn link', p.folder && !failed && !f.surveys ? 'No survey results yet' : ''].filter(Boolean).join('. ');
       return svyEl('div', { className:'prof' },
         svyEl('div', { className:'avatar', textContent:p.name.split(/\s+/).map(x => x[0]).join('').slice(0,2).toUpperCase() }),
-        svyEl('div', {}, svyEl('div', { className:'name', textContent:p.name }),
+        svyEl('div', { className:'body' }, svyEl('div', { className:'name', textContent:p.name }),
           p.role ? svyEl('div', { className:'role', textContent:p.role }) : null,
-          links.children.length ? links : null,
+          st ? svyEl('div', { className:`status ${st.cls}`, textContent:st.text }) : null,
+          agree.children.length ? svyEl('div', { className:'sec', textContent:'Agreements' }) : null,
+          agree.children.length ? agree : null,
+          prof.children.length ? svyEl('div', { className:'sec', textContent:'Profile' }) : null,
+          prof.children.length ? prof : null,
           gaps ? svyEl('div', { className:'none', style:'margin-top:6px', textContent:gaps }) : null));
     });
     box.replaceChildren(svyEl('div', { className:'prof-grid' }, ...cards), link(item.webUrl, 'Edit the profile list →', 'view-link'));
