@@ -161,6 +161,8 @@ const MANAGERS = ['scottj@psipm.com', 'amberj@psipm.com'];
 // These people can look at everyone's checklists, but change only the steps they own.
 // Keep this in step with ONBOARDING_VIEWERS in the Hub's index.html.
 const VIEWERS = ['emilym@psipm.com'];
+// These accounts can no longer open this page. Keep in step with REMOVED_ACCOUNTS in index.html.
+const REMOVED = ['roym@psipm.com'];
 
 const DEMO = !!window.ONBOARDING_DEMO || /[?&]demo\b/.test(location.search);
 const SCOPES = ['Sites.ReadWrite.All', 'User.Read'];
@@ -808,6 +810,7 @@ async function boot(){
     if(!store) store=new SharePointStore();
     let returned=null; me=await store.start().catch(e=>{ returned=e; return store.user(); });
     if(!me) return message('Onboarding','Sign in with your PSIPM Microsoft account.','<button class="btn main" data-do="signin">Sign in with Microsoft</button>');
+    if(REMOVED.includes((me.email||'').trim().toLowerCase())) return message('No access','This account no longer has access to the PSI PM Hub.');
     $('me').textContent=me.name;
     const pending=sessionStorage.getItem('onboardingSetup');
     if(returned&&pending){ sessionStorage.removeItem('onboardingSetup'); return message('Setup did not finish',`Microsoft said: ${esc(returned.message)}`,'<button class="btn main" data-do="setup">Try again</button>'); }
