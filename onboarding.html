@@ -338,6 +338,31 @@ async function applyWording(button){
   for(const {s,field,to} of list){ await store.patchStep(s.id,{[field]:to}); s[field]=to; done++; button.textContent=`Updating ${done} of ${list.length}`; }
   render(); toast(`${done} changes saved`);
 }
+/* One-time date move (Scott, Dec 29, 2026): people starting Jan 1 or 2, 2027 are not brought in before their first
+   working day, Jan 4. Their open account and pay setup steps that fall earlier move to that day. A step with a
+   start-date rule gets "start+0b" so it stays on the first working day if the start date changes. Statuses and
+   notes stay as they are. */
+const SETUP_MOVE_STARTS=['2027-01-01','2027-01-02'];
+const isSetupStep=s=>s.stage==='Accounts and access'||/^(Collect legal name|Set up pay|Set up contractor payment)/.test(s.title||'');
+function pendingSetupMoves(){
+  const out=[];
+  for(const p of people){
+    if(p.state==='Closed'||!SETUP_MOVE_STARTS.includes(p.start)) continue;
+    const first=shift(p.start,0,'b');
+    for(const s of stepsOf(p.id)){
+      if(closed(s)||!isSetupStep(s)||!s.due||s.due>=first) continue;
+      const ruled=/^start-/.test(s.rule||'');
+      out.push({s,o:{due:first,...(ruled?{rule:'start+0b',dueText:'First working day'}:{dueText:parse(first).toLocaleDateString('en-US',{month:'short',day:'numeric'})})}});
+    }
+  }
+  return out;
+}
+async function applySetupMoves(button){
+  const list=pendingSetupMoves(); if(!list.length) return;
+  button.disabled=true; let done=0;
+  for(const {s,o} of list){ await store.patchStep(s.id,o); Object.assign(s,o); done++; button.textContent=`Moving ${done} of ${list.length}`; }
+  render(); toast(`${done} steps moved to the first working day`);
+}
 /* One entry for each position. A person's position is saved in the Courses column, because
    staff do not teach. Anyone whose Courses value is not a staff position is an instructor.
    master is the InstructorId that marks the position's master steps. */
@@ -557,6 +582,7 @@ function homePage(){
   due=due.filter(d=>!ownerFilter||d.o===ownerFilter).sort((a,b)=>(a.s.due||'9').localeCompare(b.s.due||'9')||byNo(a.s,b.s));
   return `<div class="head"><div><h1>Onboarding</h1><p>${mgr?'One checklist for every new team member, with an owner and a due date on each step.':isViewer()?'Everyone’s onboarding progress. You can update the steps you own.':cards.length?'Your onboarding steps. Mark each one as you finish it.':'The onboarding steps you own. Select one to update it.'}</p></div>
     ${mgr?`<div class="acts"><button class="btn main" data-do="new">New team member</button><button class="btn" data-do="master">Master checklists</button><button class="btn" data-do="import">Import</button></div>`:''}</div>
+    ${mgr&&pendingSetupMoves().length?`<div class="gate">${pendingSetupMoves().length} account and pay setup steps for people starting Jan 1 or 2 are due before their first working day, Jan 4. Statuses and notes stay as they are. <button class="btn" data-do="setupmove">Move them to Jan 4</button></div>`:''}
     ${mgr&&pendingWording().length?`<div class="gate">${pendingWording().length} wording updates are ready for the onboarding checklists: the Teams team, pay requests in Approvals and the Agreements folders. Statuses, dates and notes stay as they are. <button class="btn" data-do="wording">Apply updates</button></div>`:''}
     ${mgr&&missingMasters().length?`<div class="gate">The master checklist for ${missingMasters().map(x=>x.name).join(' and ')} is not in SharePoint yet. <button class="btn" data-do="masters">Add it now</button></div>`:''}
     ${cards.length?`<div class="people">${cards.map(card).join('')}</div>`:active.length?'':`<section class="panel"><p class="empty">${mgr?'No active checklists. Select New team member to start one.':'You have no onboarding steps. If you are new, ask your onboarding lead to check the email address on your checklist.'}</p></section>`}
@@ -729,7 +755,7 @@ async function setStatus(id,status){
 /* ── events ────────────────────────────────────── */
 const ACTIONS={
   home:()=>go('home'), master:()=>go('master'), new:()=>newDialog(),
-  position:b=>go('master',b.dataset.id), masters:async b=>{ b.disabled=true; await addMasters(b); render(); toast('Master checklists added'); }, wording:b=>applyWording(b), import:importDialog, details:detailsDialog, add:()=>stepDialog(null),
+  position:b=>go('master',b.dataset.id), masters:async b=>{ b.disabled=true; await addMasters(b); render(); toast('Master checklists added'); }, wording:b=>applyWording(b), setupmove:b=>applySetupMoves(b), import:importDialog, details:detailsDialog, add:()=>stepDialog(null),
   open:b=>{ go('person',b.dataset.id); if(b.dataset.stage){ openStages=new Set([b.dataset.stage]); render(); document.querySelector('details[open]')?.scrollIntoView({block:'start'}); } },
   step:b=>stepDialog(steps.find(s=>s.id===b.dataset.id)), cancel:()=>$('dlg').close(), filter:b=>{ filter=b.dataset.id; render(); },
   drop:b=>{ const s=steps.find(x=>x.id===b.dataset.id); confirmDialog(`Remove step ${esc(s.no)}?`,view.page==='master'?'New checklists will no longer include it. Checklists already started keep it.':'To keep a record of the step, cancel and mark it Does not apply instead.','Remove step',async()=>{ await store.removeSteps([s.id]); steps=steps.filter(x=>x!==s); toast('Step removed'); }); },
