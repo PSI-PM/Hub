@@ -1253,7 +1253,7 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
 
       <div class="hero-card" style="margin-bottom:18px;">
         <h1 style="font-size:26px;">Leadership</h1>
-        <p style="margin-top:4px;">Executive view for Roy, Amber, Scott, and Emily — built out section by section, same as the Operations Center was.</p>
+        <p style="margin-top:4px;">Executive view for Amber, Scott, and Emily — built out section by section, same as the Operations Center was.</p>
       </div>
 
       <!-- LEADERSHIP SECTIONS -->
@@ -1280,7 +1280,7 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
       <div class="svy-tip" id="svy-tip" role="status"></div>
 
       <div class="card" id="profiles-card">
-        <h2>Instructor and staff files <span class="badge">Roy, Amber, Scott and Emily only</span></h2>
+        <h2>Instructor and staff files <span class="badge">Amber, Scott and Emily only</span></h2>
         <p style="font-size:16px;color:var(--gray-400);margin:-4px 0 14px;">Signed MOUs and SOWs, resume, LinkedIn and survey results for each person, opened straight from SharePoint.</p>
         <div id="instructor-profiles"></div>
       </div>
@@ -1333,9 +1333,13 @@ const OPS_CENTER_ALLOWLIST = [
   'wandap@psipm.com',
   'scottj@psipm.com',
   'amberj@psipm.com',
-  'roym@psipm.com',
   'emilym@psipm.com',
 ];
+
+// These accounts can no longer open the Hub, even if their Microsoft account
+// still works. Keep this in step with REMOVED in onboarding.html. This only
+// closes the page: SharePoint and Microsoft 365 access are turned off separately.
+const REMOVED_ACCOUNTS = ['roym@psipm.com'];
 
 function hasOpsCenterAccess(){
   const email = (state.user?.username || '').trim().toLowerCase();
@@ -1344,7 +1348,6 @@ function hasOpsCenterAccess(){
 
 // Leadership tab — tighter list than Ops (Wanda has Ops access but not this).
 const LEADERSHIP_ALLOWLIST = [
-  'roym@psipm.com',
   'amberj@psipm.com',
   'scottj@psipm.com',
   'emilym@psipm.com',
@@ -1379,16 +1382,15 @@ const ANNOUNCEMENTS = [
 
 // In org chart order. Leave email or phone blank until the person has one.
 const CONTACTS = [
-  { initials: "RM", name: "Roy Mathena", role: "Owner", email: "RoyM@psipm.com", phone: "864-915-7808" },
   { initials: "SJ", name: "Scott Johnson", role: "Managing Director", email: "ScottJ@psipm.com", phone: "716-444-2205" },
   { initials: "AJ", name: "Amber Johnson", role: "Director of Operations", email: "AmberJ@psipm.com", phone: "716-949-7759" },
-  { initials: "EM", name: "Emily Miller", role: "Administrative Manager", email: "", phone: "" },
-  { initials: "SH", name: "Sarah Hohensee", role: "Social Media Manager", email: "", phone: "" },
+  { initials: "EM", name: "Emily Miller", role: "Administrative Manager", email: "EmilyM@psipm.com", phone: "" },
+  { initials: "SH", name: "Sarah Hohensee", role: "Social Media Manager", email: "SarahH@psipm.com", phone: "" },
   { initials: "JY", name: "Jerry Youngblood", role: "Senior Instructor", email: "JerryY@psipm.com", phone: "704-770-6413" },
   { initials: "WP", name: "Wanda Peery", role: "Instructor and Client Success Manager", email: "WandaP@psipm.com", phone: "864-270-9688" },
   { initials: "MP", name: "Marcia Porchia", role: "Instructor", email: "MarciaP@psipm.com", phone: "612-845-9936" },
   { initials: "AH", name: "Amy Hamilton", role: "Instructor", email: "AmyH@psipm.com", phone: "571-778-8450" },
-  { initials: "CB", name: "Curtis Brown", role: "Instructor", email: "", phone: "" }
+  { initials: "CB", name: "Curtis Brown", role: "Instructor", email: "CurtisB@psipm.com", phone: "" }
 ];
 
 // Home tab quick links â the four destinations instructors reach for most.
@@ -1644,6 +1646,14 @@ async function graphPatch(path, fields){
 // ── ENTER APP ────────────────────────────────────
 function enterApp(){
   showLoading(false);
+  if (REMOVED_ACCOUNTS.includes(signedInEmail())) {
+    state.user = null;
+    const errEl = document.getElementById('login-error');
+    errEl.textContent = 'This account no longer has access to the PSI PM Hub.';
+    errEl.classList.add('visible');
+    showScreen('screen-login');
+    return;
+  }
   const name = state.user.name || state.user.username;
   const firstName = name.split(' ')[0];
   document.getElementById('header-name').textContent = name;
@@ -1690,6 +1700,8 @@ const HOME_ALL_CLASSES = ['scottj@psipm.com', 'amberj@psipm.com', 'wandap@psipm.
 const HOME_VIEW = {
   'wandap@psipm.com': 'instructor', // teaches, and also works in operations
   'emilym@psipm.com': 'staff',
+  'sarahh@psipm.com': 'staff',
+  'curtisb@psipm.com': 'instructor',
 };
 function signedInEmail(){ return (state.user?.username || '').trim().toLowerCase(); }
 function seesAllClasses(){ return HOME_ALL_CLASSES.includes(signedInEmail()); }
