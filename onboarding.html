@@ -215,7 +215,7 @@ const TEMPLATE = [
 ['6.1','Have students complete the survey and the PMI knowledge check','Instructor','Last class day','end+0d','Every student has been asked, and gaps are listed'],
 ['6.2','Finish attendance, then check the transcripts, audit forms and certificates','Instructor','2 business days after class','end+2b','The onboarding lead has checked the class record'],
 ['6.3','Go over the observation notes and survey results','Scott or designee','1 week after class','end+7d','They are cleared to teach alone, or a second observation is booked'],
-['6.4','Pay for the class once the pay request is approved','Amber','1 week after class, once the class record is complete and revenue is received','end+7d','The instructor confirms the money arrived'],
+['6.4','Pay for the class','Amber','1 week after class, once the class record is complete and revenue is received','end+7d','The instructor confirms the money arrived'],
 ['6.5','Hold a 30-day check-in','Onboarding lead','30 days after the start date','start+30d','Every overdue step has a new date'],
 ['6.6','Hold a 90-day check-in and close this checklist','Scott','90 days after the start date','start+90d','Every step is Done or Does not apply',{requires:'all'}],
 ['6.7','Add anything that was missed to the master checklist','Onboarding lead','Same day as 6.6','start+90d','The master is updated for the next hire'],
@@ -314,8 +314,8 @@ const WORDING_UPDATES = [
   ['doneWhen','Amber has confirmed receipt','Amber and Scott have approved the request'],
   ['title','Send the welcome email with the Teams link','Send the course welcome email, then the Teams invite separately'],
   ['title','Send the welcome email with the Teams link and both instructors’ names','Send the course welcome email with both instructors’ names, then the Teams invite separately'],
-  ['title','Pay for the class','Pay for the class once the pay request is approved'],
-  ['title','Pay both instructors for the class','Pay both instructors once their pay requests are approved'],
+  ['title','Pay for the class once the pay request is approved','Pay for the class'],
+  ['title','Pay both instructors once their pay requests are approved','Pay both instructors for the class'],
   ['title','Take over the inbox, enrollments and toolkit purchases','Take over the inbox, enrollments, rosters, the PMI account and toolkit purchases'],
   ['title','Plan the first month in the content calendar','Plan the first month in the Content Calendar plan in the Marketing channel'],
   ['title','Send the welcome email with the onboarding guide, key dates and who to call','Send the welcome email with the Team Onboarding Guide, the Instructor Handbook, key dates and who to call'],
@@ -591,7 +591,7 @@ function homePage(){
   return `<div class="head"><div><h1>Onboarding</h1><p>${mgr?'One checklist for every new team member, with an owner and a due date on each step.':isViewer()?'Everyone’s onboarding progress. You can update the steps you own.':cards.length?'Your onboarding steps. Mark each one as you finish it.':'The onboarding steps you own. Select one to update it.'}</p></div>
     ${mgr?`<div class="acts"><button class="btn main" data-do="new">New team member</button><button class="btn" data-do="master">Master checklists</button><button class="btn" data-do="import">Import</button></div>`:''}</div>
     ${mgr&&pendingSetupMoves().length?`<div class="gate">${pendingSetupMoves().length} account and pay setup steps for people starting Jan 1 or 2 are due before their first working day, Jan 4. Statuses and notes stay as they are. <button class="btn" data-do="setupmove">Move them to Jan 4</button></div>`:''}
-    ${mgr&&pendingWording().length?`<div class="gate">${pendingWording().length} wording updates are ready for the onboarding checklists, including the new Team Onboarding Guide and Instructor Handbook names. Statuses, dates and notes stay as they are. <button class="btn" data-do="wording">Apply updates</button></div>`:''}
+    ${mgr&&pendingWording().length?`<div class="gate">${pendingWording().length} wording updates are ready for the onboarding checklists, including the new Team Onboarding Guide and Instructor Handbook names and class pay steps. Statuses, dates and notes stay as they are. <button class="btn" data-do="wording">Apply updates</button></div>`:''}
     ${mgr&&missingMasters().length?`<div class="gate">The master checklist for ${missingMasters().map(x=>x.name).join(' and ')} is not in SharePoint yet. <button class="btn" data-do="masters">Add it now</button></div>`:''}
     ${cards.length?`<div class="people">${cards.map(card).join('')}</div>`:active.length?'':`<section class="panel"><p class="empty">${mgr?'No active checklists. Select New team member to start one.':'You have no onboarding steps. If you are new, ask your onboarding lead to check the email address on your checklist.'}</p></section>`}
     ${active.length?`<section class="panel"><div class="chips" style="justify-content:space-between"><h2 style="margin:0">${cards.length?'Overdue and due in the next two weeks':'Your open steps'}</h2>
