@@ -797,7 +797,7 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
       <div class="login-tagline">PSI Project Management Inc. — PSI PM Hub</div>
     </div>
     <div class="login-title">Staff Sign In</div>
-    <div class="login-sub">Sign in with your PSI Microsoft account</div>
+    <div class="login-sub">Sign in with your PSI PM Microsoft account</div>
     <div class="alert alert-error" id="login-error"></div>
     <button class="btn-ms" onclick="handleMSLogin()">
       <svg class="ms-icon" viewBox="0 0 21 21" xmlns="http://www.w3.org/2000/svg">
@@ -846,11 +846,11 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
     <div class="home-totals">
       <div class="card home-total">
         <div class="n" id="total-in-progress">–</div>
-        <div><div class="t">Classes going on now</div><div class="s">All of PSI, in progress</div></div>
+        <div><div class="t">Classes going on now</div><div class="s">All of PSI PM, in progress</div></div>
       </div>
       <div class="card home-total">
         <div class="n" id="total-upcoming">–</div>
-        <div><div class="t">Classes coming up</div><div class="s">All of PSI, next 90 days</div></div>
+        <div><div class="t">Classes coming up</div><div class="s">All of PSI PM, next 90 days</div></div>
       </div>
     </div>
 
@@ -1225,7 +1225,7 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
       <!-- VENDOR EXPENSES -->
       <div class="card" style="margin-bottom:18px;">
         <h2>Vendor expenses</h2>
-        <p style="font-size:14px;color:var(--gray-500);margin-bottom:14px;">Every recurring vendor cost — subscriptions, licenses, insurance, and fees — with billing cycle, renewal timing, and current status. Search by vendor or filter by status. Edit the EXPENSES list in this file to update; totals recalculate automatically.</p>
+        <p style="font-size:14px;color:var(--gray-500);margin-bottom:14px;">Every recurring vendor cost — subscriptions, licenses, insurance, and fees — with billing cycle, renewal timing, and current status. Search by vendor or filter by status. The list is kept in a private Excel file.</p>
         <div class="exp-stats" id="exp-stats"></div>
         <div class="exp-controls">
           <input class="exp-search" id="exp-search" placeholder="Search vendors…" oninput="renderVendorExpenses()" autocomplete="off">
@@ -1235,7 +1235,7 @@ table.data-table td.course { font-weight:600; color:var(--gray-900); }
           <button class="chip" data-f="canceled" onclick="setExpenseFilter(this)">Canceled</button>
         </div>
         <div id="exp-rows"></div>
-        <div class="exp-foot">Sorted by annualized cost. Amounts shown as recorded in the expense log; monthly items are annualized only in the totals above. Canceled items are excluded from totals.</div>
+        <div class="exp-foot">Sorted by annualized cost. Amounts shown as recorded in the expense log; monthly items are annualized only in the totals above. Canceled items are excluded from totals. <a class="view-link" id="exp-edit" target="_blank" rel="noopener" style="display:none;">Edit the vendor list &rarr;</a></div>
       </div>
 
       <!-- INTERNAL POLICIES -->
@@ -1320,6 +1320,9 @@ const CONFIG = {
   // Client price list in Scott's OneDrive. Sales show only to people it is
   // shared with. See YEAR AT A GLANCE below.
   classPricesFileId: '01SMLYWE2V6ZRFKDODHBDKM6YEQET7W7OR',  // Hub Class Prices.xlsx
+  // Vendor costs in Scott's OneDrive. They show only to people it is shared
+  // with. Never put vendor names or amounts in this file: it is public.
+  vendorExpensesFileId: '01SMLYWE2UYEZOWLXRLNCIDFJAPTAQYUGN',  // Hub Vendor Expenses.xlsx
   // 'Instructor Information' library. The workbook at its top lists who shows
   // under Instructor resumes and LinkedIn. See INSTRUCTOR PROFILES below.
   instructorInfoDriveId: 'b!VrPMNbV7O0ig73B_8cQxVIdDFXYQo7BKvvt5k9ECqVGlmrHRC6WsRKXluUUvnhFX',
@@ -1415,9 +1418,7 @@ const CLASS_MANAGEMENT = [
   { icon: "🗂️", label: "Forms", url: "https://psiprojectmanagement.sharepoint.com/sites/PSIProjectManagement/Classroom%20Management/Forms/AllItems.aspx?id=%2Fsites%2FPSIProjectManagement%2FClassroom%20Management%2FBlank%20Forms&viewid=d07e9d72%2D6e98%2D46fa%2D8c0d%2D5d2cd2ab114c&newTargetListUrl=%2Fsites%2FPSIProjectManagement%2FClassroom%20Management&viewpath=%2Fsites%2FPSIProjectManagement%2FClassroom%20Management%2FForms%2FAllItems%2Easpx" },
   { icon: "📋", label: "End-of-Class Checklist", url: "end-of-class-checklist.html" },
   { icon: "🛠️", label: "Class Setup Guide", url: "class-setup-guide.html" },
-  { icon: "🎓", label: "PSI PM LMS", url: "https://psipm.talentlms.com/plus/dashboard" },
-  { icon: "📘", label: "PMP LMS", url: "https://pmp-psipm.talentlms.com/plus/" },
-  { icon: "📗", label: "CAPM LMS", url: "https://capm-psipm.talentlms.com/plus/login" },
+  { icon: "🎓", label: "PSI PM LMS", url: "https://psi-pm.github.io/LMS/" },
   { icon: "✅", label: "Attendance Portal", url: "https://psi-pm.github.io/Attendance-Portal/" },
   { icon: "📝", label: "Application Review Tool", url: "https://psi-pm.github.io/pmp_application_review/" },
   { icon: "📋", label: "Student Survey", url: "https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=9xl7nvIjAUOO4pN4dnhGSOTC-Jhnlb5DnihvjDuX4o1UNEQwSFhHODNDNUFVUkxERFBEOFJDUkY0VC4u" }
@@ -1425,34 +1426,6 @@ const CLASS_MANAGEMENT = [
 
 const ADMIN_LINKS = [
   { icon: "📁", label: "SharePoint site", url: "https://psiprojectmanagement.sharepoint.com/sites/PSIProjectManagement" }
-];
-
-// Vendor expenses — EDIT BY HAND to update the Operations Center card.
-// cycle: 'yr' or 'mo' (monthly items are annualized in the summary totals).
-// status: 'active' | 'cancelplan' | 'canceled' (canceled excluded from totals).
-const EXPENSES = [
-  { vendor:'PMI ATP', desc:'', billing:'Annual June 30', amount:10000, cycle:'yr', status:'active', remarks:'' },
-  { vendor:'LMS', desc:'', billing:'Annual, August', amount:6400, cycle:'yr', status:'active', remarks:'Cost will increase to $6,700 for 400 students' },
-  { vendor:'Mcgriff Insurance', desc:'Liability Ins', billing:'Annual 10/25', amount:1758, cycle:'yr', status:'active', remarks:'Definitely keep — hard to find an insurance company.' },
-  { vendor:'SC Commission on Higher Education', desc:'', billing:'Annual June 30', amount:1700, cycle:'yr', status:'active', remarks:'Will increase as revenue goes up' },
-  { vendor:'Quickbooks', desc:'', billing:'Monthly', amount:130, cycle:'mo', status:'active', remarks:'Used for Billing' },
-  { vendor:'Microsoft Office', desc:'Eight subscribers', billing:'Monthly, 29th', amount:135, cycle:'mo', status:'active', remarks:'Looking to expand to 10 subscribers' },
-  { vendor:'Zoom', desc:'Six subscribers', billing:'Annual 6/4/27', amount:1017, cycle:'yr', status:'cancelplan', remarks:'' },
-  { vendor:'Bond Exchange', desc:'Bond', billing:'Annual 10/21', amount:350, cycle:'yr', status:'active', remarks:'Required by SC Academic' },
-  { vendor:'Godaddy', desc:'Managed SSL 2 Years', billing:'Annual Nov 20 (26)', amount:400, cycle:'yr', status:'cancelplan', remarks:'' },
-  { vendor:'Godaddy', desc:'Website Security', billing:'Annual 10/16/26', amount:385, cycle:'yr', status:'cancelplan', remarks:'' },
-  { vendor:'Mail Chimp', desc:'', billing:'Monthly (8th)', amount:28, cycle:'mo', status:'active', remarks:'Why and what do we use this for?' },
-  { vendor:'Adobe', desc:'', billing:'Monthly (9th)', amount:30, cycle:'mo', status:'cancelplan', remarks:'' },
-  { vendor:'Godaddy', desc:'Woo Commerce', billing:'Annual 3/31/26', amount:324, cycle:'yr', status:'cancelplan', remarks:'' },
-  { vendor:'Heyzine', desc:'', billing:'Annual 3/15', amount:203, cycle:'yr', status:'active', remarks:'Used for Digital Flipbooks' },
-  { vendor:'Godaddy', desc:'Standard SSL 1 Year', billing:'Annual Nov 19 (26)', amount:200, cycle:'yr', status:'cancelplan', remarks:'' },
-  { vendor:'Instadoodle', desc:'', billing:'Annual 3/1', amount:165, cycle:'yr', status:'active', remarks:'1 time payment' },
-  { vendor:'Calendy', desc:'', billing:'Annual 4/5', amount:103, cycle:'yr', status:'cancelplan', remarks:'' },
-  { vendor:'Sketchwow', desc:'', billing:'Annual 3/1', amount:49, cycle:'yr', status:'active', remarks:'1 time payment' },
-  { vendor:'Godaddy', desc:'PSIPM.com Domain', billing:'Nov 21 (29)', amount:15, cycle:'yr', status:'cancelplan', remarks:'' },
-  { vendor:'Godaddy', desc:'PSIMP.Net Domain', billing:'Nov 21 (29)', amount:15, cycle:'yr', status:'cancelplan', remarks:'' },
-  { vendor:'Jotform', desc:'', billing:'Annual 5/13', amount:500, cycle:'yr', status:'canceled', remarks:'' },
-  { vendor:'Dropbox', desc:'', billing:'Annual 3/30', amount:130, cycle:'yr', status:'canceled', remarks:'' },
 ];
 
 const CLIENT_OPTIONS = [
@@ -2288,7 +2261,7 @@ function switchTab(tabName){
     renderPmiTracking();
     renderInvoicingClasses();
     initOpsSearch();
-    renderVendorExpenses();
+    loadVendorExpenses();
   }
 }
 
@@ -2973,11 +2946,51 @@ async function pmiSaveEdit(studentId){
 }
 
 // ── VENDOR EXPENSES (Operations Center) ────────────────────────────
-// Renders the hand-edited EXPENSES array. Totals are computed at render time,
-// so editing the array is all it takes to keep the card current.
+// Reads "Hub Vendor Expenses.xlsx" after sign-in, so only people the file is
+// shared with see the costs. Totals are computed at render time.
 const EXP_LABELS = { active:'Active', cancelplan:'Looking to cancel', canceled:'Canceled' };
 const EXP_PILLS  = { active:'exp-active', cancelplan:'exp-cancel', canceled:'exp-canceled' };
 let expenseFilter = 'all';
+const expenses = { rows:[], state:'loading', stamp:null, busy:false };
+
+// First sheet: Vendor, Details, Billing, Amount, Per (Year or Month), Status, Notes.
+function parseExpenses(sheet){
+  const rows = XLSX.utils.sheet_to_json(sheet, { header:1, raw:true, defval:'' });
+  const head = (rows[0] || []).map(h => String(h).trim().toLowerCase());
+  const at = Object.fromEntries(['vendor','details','billing','amount','per','status','notes'].map(h => [h, head.indexOf(h)]));
+  if (at.vendor < 0 || at.amount < 0 || at.per < 0 || at.status < 0) throw new Error('EXPENSE_COLUMNS');
+  const text = (r, h) => at[h] < 0 ? '' : String(r[at[h]] ?? '').trim();
+  return rows.slice(1).filter(r => text(r, 'vendor')).map(r => {
+    const status = text(r, 'status').toLowerCase();
+    return {
+      vendor: text(r, 'vendor'), desc: text(r, 'details'), billing: text(r, 'billing'), remarks: text(r, 'notes'),
+      amount: parseFloat(text(r, 'amount').replace(/[$,\s]/g, '')) || 0,
+      cycle: /^mo/i.test(text(r, 'per')) ? 'mo' : 'yr',
+      status: /^cancell?ed/.test(status) ? 'canceled' : /cancel/.test(status) ? 'cancelplan' : 'active',
+    };
+  });
+}
+async function loadVendorExpenses(){
+  renderVendorExpenses();
+  if (!hasOpsCenterAccess() || expenses.busy) return;
+  expenses.busy = true;
+  try {
+    const item = await graphGet(`/drives/${CONFIG.surveyDriveId}/items/${CONFIG.vendorExpensesFileId}`);
+    if (expenses.state === 'ready' && item.lastModifiedDateTime === expenses.stamp) return;
+    const res = await fetch(item['@microsoft.graph.downloadUrl']);
+    if (!res.ok) throw new Error('Download failed: ' + res.status);
+    const wb = XLSX.read(await res.arrayBuffer(), { type:'array' });
+    expenses.rows = parseExpenses(wb.Sheets[wb.SheetNames[0]]);
+    expenses.stamp = item.lastModifiedDateTime;
+    expenses.state = 'ready';
+    const edit = document.getElementById('exp-edit');
+    edit.href = item.webUrl; edit.style.display = '';
+  } catch(e){
+    console.error('Vendor expenses load failed:', e);
+    expenses.rows = []; expenses.stamp = null;
+    expenses.state = /accessDenied|itemNotFound/i.test(e.message) ? 'noaccess' : e.message === 'EXPENSE_COLUMNS' ? 'columns' : 'failed';
+  } finally { expenses.busy = false; renderVendorExpenses(); }
+}
 
 function setExpenseFilter(btn){
   expenseFilter = btn.dataset.f;
@@ -2991,14 +3004,24 @@ function renderVendorExpenses(){
   const statsEl = document.getElementById('exp-stats');
   const rowsEl = document.getElementById('exp-rows');
   if (!statsEl || !rowsEl) return;
+  if (expenses.state !== 'ready'){
+    statsEl.innerHTML = '';
+    rowsEl.innerHTML = `<div class="empty-state">${{
+      loading: 'Loading vendor expenses…',
+      noaccess: "The vendor list isn't shared with you. Ask Scott to share Hub Vendor Expenses.",
+      columns: "The vendor list's columns changed, so the Hub can't read it. It needs Vendor, Amount, Per and Status.",
+      failed: "Couldn't load the vendor list. Refresh the page to try again."
+    }[expenses.state]}</div>`;
+    return;
+  }
 
   // Summary totals — always across the full list, independent of search/filter
-  const notCanceled = EXPENSES.filter(e => e.status !== 'canceled');
-  const flagged = EXPENSES.filter(e => e.status === 'cancelplan');
+  const notCanceled = expenses.rows.filter(e => e.status !== 'canceled');
+  const flagged = expenses.rows.filter(e => e.status === 'cancelplan');
   const estAnnual = notCanceled.reduce((t,e) => t + expenseAnnualized(e), 0);
   const flaggedAnnual = flagged.reduce((t,e) => t + expenseAnnualized(e), 0);
-  const nActive = EXPENSES.filter(e => e.status === 'active').length;
-  const nCanceled = EXPENSES.filter(e => e.status === 'canceled').length;
+  const nActive = expenses.rows.filter(e => e.status === 'active').length;
+  const nCanceled = expenses.rows.filter(e => e.status === 'canceled').length;
 
   statsEl.innerHTML = `
     <div class="exp-stat">
@@ -3011,11 +3034,11 @@ function renderVendorExpenses(){
     </div>
     <div class="exp-stat">
       <div class="k">Line items</div>
-      <div class="v">${EXPENSES.length} <small>${nActive} active · ${flagged.length} flagged · ${nCanceled} canceled</small></div>
+      <div class="v">${expenses.rows.length} <small>${nActive} active · ${flagged.length} flagged · ${nCanceled} canceled</small></div>
     </div>`;
 
   const q = (document.getElementById('exp-search')?.value || '').trim().toLowerCase();
-  let rows = EXPENSES.slice().sort((a,b) => expenseAnnualized(b) - expenseAnnualized(a));
+  let rows = expenses.rows.slice().sort((a,b) => expenseAnnualized(b) - expenseAnnualized(a));
   if (expenseFilter !== 'all') rows = rows.filter(e => e.status === expenseFilter);
   if (q) rows = rows.filter(e => (e.vendor + ' ' + e.desc + ' ' + e.remarks).toLowerCase().includes(q));
 
@@ -3148,7 +3171,7 @@ async function renderMyOnboarding(){
     const box = document.getElementById('home-onboarding-list');
     if (!tasks.length) {
       const d = document.createElement('div'); d.className = 'empty-state';
-      d.textContent = 'Nothing for you to do right now. The remaining steps belong to the PSI team.';
+      d.textContent = 'Nothing for you to do right now. The remaining steps belong to the PSI PM team.';
       return box.replaceChildren(d);
     }
     const now = new Date(), today = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
@@ -3190,9 +3213,9 @@ const SURVEY_QUESTIONS = [
   { short:'Engaging environment',   match:/positive and engaging learning environment/i },
   { short:'Course materials',       match:/materials and activities effectively supported/i },
   { short:'LMS',                    match:/LMS was easy to use/i },
-  { short:'PSI communication and support', match:/administrative support from PSI/i },
+  { short:'PSI PM communication and support', match:/administrative support from PSI/i },
   { short:'Overall satisfaction',   match:/satisfied with my learning experience/i },
-  { short:'Would recommend PSI',    match:/I would recommend PSI/i },
+  { short:'Would recommend PSI PM',    match:/I would recommend PSI/i },
 ];
 const SURVEY_COMMENTS = [
   { key:'most',    label:'Liked most',   match:/like most about/i },
@@ -3444,7 +3467,7 @@ function renderSurvey(){
   const stat = (k, v, small) => svyEl('div', { className:'exp-stat' }, svyEl('div', { className:'k', textContent:k }),
     svyEl('div', { className:'v' }, v, small ? svyEl('small', { textContent:' ' + small }) : null));
   const ratings = [svyEl('div', { className:'svy-stats' }, stat('Responses', String(rows.length)), stat('Average rating', svyFmt(svyOverall(rows)), 'out of 5'),
-    stat('Satisfied overall', pct(agree)), stat('Would recommend PSI', pct(rec)))];
+    stat('Satisfied overall', pct(agree)), stat('Would recommend PSI PM', pct(rec)))];
 
   // Ratings by question
   ratings.push(svyEl('div', { className:'svy-legend', style:'margin-top:16px' },
@@ -5200,6 +5223,7 @@ const CAL_INSTRUCTOR_COLORS = {
   wanda:  { bg:'#e0c020', fg:'#332c05' },  // yellow, dark text
   marcia: { bg:'#d64545', fg:'#ffffff' },  // red, white text
   amy:    { bg:'#8a99a8', fg:'#ffffff' },  // gray
+  curtis: { bg:'#3fd0dc', fg:'#06282c' },  // aqua, dark text
 };
 const CAL_DEFAULT_COLOR = { bg:'#b39ddb', fg:'#241a3a' }; // unassigned → light purple
 
@@ -5269,8 +5293,8 @@ function calColorForCourse(fields){
 }
 
 // ── COURSE ACTIONS POPUP ───────────────────────────────────────────
-// Clicking a course number on the Home "Upcoming classes" table opens a popup
-// with four actions for that course: its Attendance Portal, the Certificates and
+// Clicking a course number on Home, or "Class tools" on a class in the lookup,
+// opens a popup with four actions for that course: its Attendance Portal, the Certificates and
 // Transcripts folders in Training Records, and the Enrollment (invoicing) export.
 const ATTENDANCE_PORTAL_URL = 'https://psi-pm.github.io/Attendance-Portal/';
 
@@ -5649,7 +5673,7 @@ function renderCourseCalendar(){
     names.forEach(n => { const fk = n.split(/\s+/)[0].toLowerCase(); if (CAL_INSTRUCTOR_COLORS[fk]){ present.add(fk); matched = true; } });
     if (!matched) usedDefault = true;
   });
-  const order = ['roy','scott','jerry','wanda','marcia','amy'];
+  const order = ['roy','scott','jerry','wanda','marcia','amy','curtis'];
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   let legend = order.filter(k => present.has(k)).map(k =>
     `<div class="cal-leg-item"><span class="cal-leg-sw" style="background:${CAL_INSTRUCTOR_COLORS[k].bg}"></span>${cap(k)}</div>`).join('');
@@ -5856,8 +5880,12 @@ async function renderClassRosterBody(idx){
   const roster = (r.kind === 'legacy' ? r.students.slice() : studentsForCourse(r.course))
     .sort((a,b) => String(a.fields.Title||'').localeCompare(String(b.fields.Title||'')));
   const trUrl = trainingRecordsUrl(classNumber);
-  const trButton = trUrl
-    ? `<div class="srch-actions" style="margin-top:12px;"><a class="srch-btn" href="${trUrl}" target="_blank" rel="noopener">Training Records ↗</a></div>`
+  // Same popup as Home, reachable here for Completed classes and for people
+  // who have no class list on Home.
+  const toolsButton = r.kind === 'legacy' ? ''
+    : `<button class="srch-btn edit" onclick="openCourseActions('${r.course.id}')">Class tools and Send to LMS</button>`;
+  const trButton = (trUrl || toolsButton)
+    ? `<div class="srch-actions" style="margin-top:12px;">${trUrl ? `<a class="srch-btn" href="${trUrl}" target="_blank" rel="noopener">Training Records ↗</a>` : ''}${toolsButton}</div>`
     : '';
 
   if (!roster.length){
